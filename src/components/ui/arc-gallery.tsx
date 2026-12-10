@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type MutableRefObject, type ReactNode } from "react";
 
 export type ArcItem = {
   /** The picture. */
@@ -37,6 +37,16 @@ type Props = {
   loop?: boolean;
   /** Optional scroll progress callback for the active index and normalized [0..1] progress. */
   onProgress?: (activeIndex: number, progress: number) => void;
+  /** Optional imperative scroll-progress target [0..1] when driven by external ScrollTrigger. */
+  externalProgressRef?: MutableRefObject<number>;
+  /** Optional ref populated with ArcGallery's wake function so ScrollTrigger onUpdate wakes rendering cleanly. */
+  wakeRef?: MutableRefObject<(() => void) | null>;
+  /** Enables external scroll-controlled mode and disables wheel/drag capture. */
+  scrollControlled?: boolean;
+  /** Reports horizontal travel distance in CSS px whenever layout recalculates. */
+  onMetricsChange?: (travelPx: number) => void;
+  /** Optional class overrides for the inner viewport container. */
+  viewportClassName?: string;
   /** The round button that follows the pointer over a panel. Leave it out for none. */
   cursor?: ReactNode;
   /** Layers inside the screen, under the strip: a background, a heading. */
@@ -199,15 +209,42 @@ export function ArcGallery({
   onSelectItem,
   loop = false,
   onProgress,
+  externalProgressRef,
+  wakeRef,
+  scrollControlled = false,
+  onMetricsChange,
+  viewportClassName,
   cursor,
   children,
   className = "",
 }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const settings = useRef({ curve, split, parallax, onSelectItem, loop, onProgress });
+  const settings = useRef({
+    curve,
+    split,
+    parallax,
+    onSelectItem,
+    loop,
+    onProgress,
+    externalProgressRef,
+    wakeRef,
+    scrollControlled,
+    onMetricsChange,
+  });
   useEffect(() => {
-    settings.current = { curve, split, parallax, onSelectItem, loop, onProgress };
+    settings.current = {
+      curve,
+      split,
+      parallax,
+      onSelectItem,
+      loop,
+      onProgress,
+      externalProgressRef,
+      wakeRef,
+      scrollControlled,
+      onMetricsChange,
+    };
   });
 
   useEffect(() => {
@@ -365,6 +402,7 @@ export function ArcGallery({
     const layout = () => {
       W = pane.clientWidth;
       H = pane.clientHeight;
+      if (W <= 0 || H <= 0) return;
       dpr = Math.min(2, window.devicePixelRatio || 1);
       el.width = Math.round(W * dpr);
       el.height = Math.round(H * dpr);
@@ -383,6 +421,7 @@ export function ArcGallery({
       size = { w, h: top + img + cap * (1.1 + 1.35 * 3), img, top, name, cap, wrap };
       gap = phone ? 14 : upright ? 18 : 22;
       paintAll();
+      settings.current.onMetricsChange?.(maxOff * (size.w + gap));
     };
 
     let raf = 0;
@@ -408,23 +447,41 @@ export function ArcGallery({
     let lastReportedKey = "";
     const hits: { x: number; i: number }[] = [];
 
+    const getCenterY = () => (settings.current.scrollControlled ? H * 0.015 : H * 0.075);
+
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - then) / 1000);
       then = now;
-      const { curve: curCurve, split: curSplit, loop: isLoop, onProgress: reportProgress } = settings.current;
+      if (W <= 0 || H <= 0 || size.w <= 0) {
+        running = false;
+        return;
+      }
+      const {
+        curve: curCurve,
+        split: curSplit,
+        loop: isLoop,
+        onProgress: reportProgress,
+        scrollControlled: isScrollControlled,
+        externalProgressRef: progressRef,
+      } = settings.current;
 
       const stepPx = size.w + gap;
-      if (!drag.down) {
-        drag.off += drag.vel * dt;
-        drag.vel *= Math.exp(-dt * 2.2);
-      }
-      if (!isLoop) {
-        if (drag.off <= 0) {
-          drag.off = 0;
-          if (drag.vel < 0) drag.vel = 0;
-        } else if (drag.off >= maxOff) {
-          drag.off = maxOff;
-          if (drag.vel > 0) drag.vel = 0;
+      if (isScrollControlled && progressRef) {
+        drag.off = clamp(progressRef.current, 0, 1) * maxOff;
+        drag.vel = 0;
+      } else {
+        if (!drag.down) {
+          drag.off += drag.vel * dt;
+          drag.vel *= Math.exp(-dt * 2.2);
+        }
+        if (!isLoop) {
+          if (drag.off <= 0) {
+            drag.off = 0;
+            if (drag.vel < 0) drag.vel = 0;
+          } else if (drag.off >= maxOff) {
+            drag.off = maxOff;
+            if (drag.vel > 0) drag.vel = 0;
+          }
         }
       }
       const goal = drag.off;
@@ -432,12 +489,16 @@ export function ArcGallery({
         pos.x = goal;
         started = true;
       }
+      const baseDepth = isScrollControlled ? 0.16 : 0;
+      const bendGoal = reduced ? 0 : baseDepth * curCurve;
       const sub = Math.ceil(dt / 0.008);
       for (let q = 0; q < sub; q++) {
         const h = dt / sub;
         pos.v += (34 * (goal - pos.x) - 2 * Math.sqrt(34) * 0.95 * pos.v) * h;
         pos.x += pos.v * h;
-        const target = reduced ? 0 : Math.min(1.4, Math.abs(pos.v) * 0.55) * curCurve;
+        const target = reduced
+          ? 0
+          : Math.max(baseDepth, Math.min(1.4, Math.abs(pos.v) * 0.55)) * curCurve;
         bend.v += (28 * (target - bend.x) - 2 * Math.sqrt(28) * 0.8 * bend.v) * h;
         bend.x += bend.v * h;
       }
@@ -476,7 +537,7 @@ export function ArcGallery({
       gl.uniform1f(U.radius, 22);
 
       const { parallax: curPar } = settings.current;
-      const cy = H * 0.075;
+      const cy = getCenterY();
       hovered = -1;
       hits.length = 0;
       let cursorMoving = false;
@@ -539,7 +600,7 @@ export function ArcGallery({
         (Number.isFinite(since) && since < 2) ||
         Math.abs(goal - pos.x) > 1e-4 ||
         Math.abs(pos.v) > 1e-3 ||
-        bend.x > 1e-3 ||
+        Math.abs(bend.x - bendGoal) > 1e-3 ||
         Math.abs(bend.v) > 1e-3 ||
         drag.down ||
         Math.abs(drag.vel) > 1e-3 ||
@@ -550,16 +611,27 @@ export function ArcGallery({
 
     let running = false;
     let visible = true;
+    let assetsReady = false;
+    let hasEnteredView = false;
     const wake = () => {
       if (running || !visible) return;
       running = true;
       then = performance.now();
       raf = requestAnimationFrame(frame);
     };
+    if (settings.current.wakeRef) {
+      settings.current.wakeRef.current = wake;
+    }
 
     const io = new IntersectionObserver(
       ([e]) => {
         visible = e.isIntersecting;
+        if (visible) {
+          hasEnteredView = true;
+          if (assetsReady && !Number.isFinite(born)) {
+            born = performance.now();
+          }
+        }
         wake();
       },
       { rootMargin: "100px" },
@@ -581,9 +653,12 @@ export function ArcGallery({
       ...pictures.map((img) => img.decode().catch(() => undefined)),
     ]).then(() => {
       if (disposed) return;
+      assetsReady = true;
       paintAll();
       items.forEach((_, i) => upload(i));
-      born = performance.now();
+      if (visible || hasEnteredView || !settings.current.scrollControlled) {
+        born = performance.now();
+      }
       wake();
     });
     born = Infinity;
@@ -671,18 +746,15 @@ export function ArcGallery({
       wake();
     };
     const onClick = (e: MouseEvent) => {
-      if (drag.moved > 6) return;
-      let at = hovered;
-      if (at < 0) {
-        const b = pane.getBoundingClientRect();
-        const tx = e.clientX - b.left - b.width / 2;
-        const ty = e.clientY - b.top - b.height / 2;
-        const top = H * 0.075 - size.h / 2 + size.top;
-        const hit = hits.find(
-          (h) => Math.abs(tx - h.x) < size.w / 2 && ty > top && ty < top + size.img,
-        );
-        if (hit) at = hit.i;
-      }
+      if (!scrollControlled && drag.moved > 6) return;
+      const b = pane.getBoundingClientRect();
+      const tx = e.clientX - b.left - b.width / 2;
+      const ty = e.clientY - b.top - b.height / 2;
+      const top = getCenterY() - size.h / 2 + size.top;
+      const hit = hits.find(
+        (h) => Math.abs(tx - h.x) < size.w / 2 && ty > top && ty < top + size.img,
+      );
+      const at = hit ? hit.i : hovered;
       if (at >= 0) {
         if (settings.current.onSelectItem) {
           settings.current.onSelectItem(items[at], at);
@@ -725,17 +797,22 @@ export function ArcGallery({
       wake();
     };
 
-    pane.addEventListener("wheel", onWheel, { passive: false });
     pane.addEventListener("pointermove", onMove);
     pane.addEventListener("pointerleave", onLeave);
-    pane.addEventListener("pointerdown", onDown);
-    pane.addEventListener("pointermove", onDrag);
-    pane.addEventListener("pointerup", onUp);
-    pane.addEventListener("pointercancel", onUp);
     el.addEventListener("click", onClick);
+    if (!scrollControlled) {
+      pane.addEventListener("wheel", onWheel, { passive: false });
+      pane.addEventListener("pointerdown", onDown);
+      pane.addEventListener("pointermove", onDrag);
+      pane.addEventListener("pointerup", onUp);
+      pane.addEventListener("pointercancel", onUp);
+    }
 
     return () => {
       disposed = true;
+      if (settings.current.wakeRef) {
+        settings.current.wakeRef.current = null;
+      }
       pictures.forEach((img, i) => img.removeEventListener("load", loaders[i]));
       cancelAnimationFrame(raf);
       io.disconnect();
@@ -743,12 +820,14 @@ export function ArcGallery({
       ro.disconnect();
       pane.removeEventListener("pointermove", onMove);
       pane.removeEventListener("pointerleave", onLeave);
-      pane.removeEventListener("wheel", onWheel);
-      pane.removeEventListener("pointerdown", onDown);
-      pane.removeEventListener("pointermove", onDrag);
-      pane.removeEventListener("pointerup", onUp);
-      pane.removeEventListener("pointercancel", onUp);
       el.removeEventListener("click", onClick);
+      if (!scrollControlled) {
+        pane.removeEventListener("wheel", onWheel);
+        pane.removeEventListener("pointerdown", onDown);
+        pane.removeEventListener("pointermove", onDrag);
+        pane.removeEventListener("pointerup", onUp);
+        pane.removeEventListener("pointercancel", onUp);
+      }
       textures.forEach((t) => gl.deleteTexture(t));
       photos.forEach((t) => gl.deleteTexture(t));
       gl.deleteBuffer(vbo);
@@ -758,13 +837,16 @@ export function ArcGallery({
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [items, accent, ink, titleWeight, captionWeight, ratio]);
+  }, [items, accent, ink, titleWeight, captionWeight, ratio, scrollControlled]);
 
   return (
     <section className={`relative ${className}`}>
       <div
         ref={panel}
-        className="relative h-[calc(100svh-5rem)] min-h-[600px] touch-pan-y overflow-hidden select-none"
+        className={
+          viewportClassName ??
+          "relative h-[calc(100svh-5rem)] min-h-[600px] touch-pan-y overflow-hidden select-none"
+        }
       >
         {children}
         <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden="true" />

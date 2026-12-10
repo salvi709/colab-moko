@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import {
   PROJECTS,
   type ProjectDiscipline,
   type ProjectItem,
 } from "../data/studioData";
-import { ArcGallery, type ArcItem } from "./ui/arc-gallery";
 import { StudioImage } from "./StudioImage";
 import { Magnetic } from "./Magnetic";
 import { FloatingStudioMarker } from "./StudioMotionPrimitives";
+import { ArcGallery, type ArcItem } from "./ui/arc-gallery";
 import { gsap, ScrollTrigger } from "../lib/gsap";
 
 interface SelectedWorkSectionProps {
@@ -52,24 +52,42 @@ function getAsymmetricFrameStyle(index: number) {
   return shapes[index % shapes.length];
 }
 
+function getStageTone(index: number): "dark" | "rose" | "teal" | "warm" {
+  const tones: Array<"dark" | "rose" | "teal" | "warm"> = ["dark", "rose", "teal", "dark"];
+  return tones[index % tones.length];
+}
+
 export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProps) {
   const [discipline, setDiscipline] = useState<ProjectDiscipline>("all");
   const [showFullArchive, setShowFullArchive] = useState(false);
-  const [reelState, setReelState] = useState<{ index: number; progress: number }>({
-    index: 0,
-    progress: 0,
-  });
 
+  // Horizontal scroll-scrub stage refs
+  const pinStageRef = useRef<HTMLDivElement>(null);
+  const arcProgressRef = useRef(0);
+  const arcWakeRef = useRef<(() => void) | null>(null);
+  const travelDistanceRef = useRef(2800);
+  const bgTypeTrackRef = useRef<HTMLDivElement>(null);
+  const labelTrackRef = useRef<HTMLDivElement>(null);
+  const geoRingRef = useRef<HTMLDivElement>(null);
+  const geoCrossRef = useRef<HTMLDivElement>(null);
+  const geoLineRef = useRef<HTMLDivElement>(null);
+  const progressBarRef = useRef<HTMLDivElement>(null);
+  const counterIndexRef = useRef<HTMLSpanElement>(null);
+  const statusCueRef = useRef<HTMLSpanElement>(null);
+  const refreshTimerRef = useRef<number | null>(null);
+
+  // Archive grid refs
   const archiveSectionRef = useRef<HTMLDivElement>(null);
   const ribbonTrackRef = useRef<HTMLDivElement>(null);
   const indexHeaderRef = useRef<HTMLDivElement>(null);
 
-  const items: ArcItem[] = useMemo(
+  const arcItems: ArcItem[] = useMemo(
     () =>
-      PROJECTS.map((project) => ({
+      PROJECTS.map((project, index) => ({
         image: project.imageUrl,
-        title: project.title,
-        caption: project.summary,
+        title: `${String(index + 1).padStart(2, "0")} · ${project.title}`,
+        caption: `${project.disciplineTag} — ${project.summary}`,
+        href: `#work-${project.id}`,
       })),
     [],
   );
@@ -82,6 +100,163 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
     return discipline === "all" && !showFullArchive ? base.slice(0, 4) : base;
   }, [discipline, showFullArchive]);
 
+  const scheduleRefresh = useCallback(() => {
+    if (refreshTimerRef.current !== null) {
+      window.clearTimeout(refreshTimerRef.current);
+    }
+    refreshTimerRef.current = window.setTimeout(() => {
+      refreshTimerRef.current = null;
+      ScrollTrigger.refresh();
+    }, 100);
+  }, []);
+
+  const handleArcMetricsChange = useCallback(
+    (travelPx: number) => {
+      if (travelPx > 0) {
+        travelDistanceRef.current = Math.round(travelPx);
+        scheduleRefresh();
+      }
+    },
+    [scheduleRefresh],
+  );
+
+  // Pinned horizontal scroll-scrub choreography driving WebGL 3D ArcGallery + parallax accents
+  useEffect(() => {
+    const pinStage = pinStageRef.current;
+    if (!pinStage) return;
+
+    const mm = gsap.matchMedia();
+
+    mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
+      const ctx = gsap.context(() => {
+        const getTravelDistance = () => Math.max(1200, travelDistanceRef.current);
+
+        let lastActiveIdx = -1;
+        let lastCompleted = false;
+
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: pinStage,
+            start: "top top",
+            end: () => `+=${Math.max(800, Math.round(getTravelDistance() * 1.05))}`,
+            pin: true,
+            pinSpacing: true,
+            scrub: 0.65,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+            onUpdate: (self) => {
+              const progress = self.progress;
+              arcProgressRef.current = progress;
+              arcWakeRef.current?.();
+
+              const idx = Math.min(
+                PROJECTS.length - 1,
+                Math.max(0, Math.round(progress * (PROJECTS.length - 1))),
+              );
+
+              if (idx !== lastActiveIdx && counterIndexRef.current) {
+                lastActiveIdx = idx;
+                counterIndexRef.current.textContent = String(idx + 1).padStart(2, "0");
+              }
+
+              const completed = progress >= 0.96;
+              if (completed !== lastCompleted && statusCueRef.current) {
+                lastCompleted = completed;
+                statusCueRef.current.textContent = completed
+                  ? "Sequence complete · Continue scrolling ↓"
+                  : "Scroll to explore studies";
+                statusCueRef.current.classList.toggle("text-[#5EEAD4]", completed);
+                statusCueRef.current.classList.toggle("text-[#A3A3A0]", !completed);
+              }
+            },
+          },
+        });
+
+        // Progress bar scaleX transform (zero React re-renders)
+        if (progressBarRef.current) {
+          tl.fromTo(
+            progressBarRef.current,
+            { scaleX: 1 / PROJECTS.length },
+            { scaleX: 1, ease: "none" },
+            0,
+          );
+        }
+
+        // Oversized background typography moving at a distinct parallax speed
+        if (bgTypeTrackRef.current) {
+          tl.to(
+            bgTypeTrackRef.current,
+            {
+              x: () => -Math.max(240, getTravelDistance() * 0.34),
+              ease: "none",
+            },
+            0,
+          );
+        }
+
+        // Upper floating editorial labels rail
+        if (labelTrackRef.current) {
+          tl.to(
+            labelTrackRef.current,
+            {
+              x: () => -Math.max(180, getTravelDistance() * 0.22),
+              ease: "none",
+            },
+            0,
+          );
+        }
+
+        // Subtle geometric accents responding to scroll progress
+        if (geoRingRef.current) {
+          tl.to(
+            geoRingRef.current,
+            {
+              rotation: 240,
+              x: -90,
+              ease: "none",
+            },
+            0,
+          );
+        }
+
+        if (geoCrossRef.current) {
+          tl.to(
+            geoCrossRef.current,
+            {
+              rotation: -135,
+              x: 64,
+              ease: "none",
+            },
+            0,
+          );
+        }
+
+        if (geoLineRef.current) {
+          tl.fromTo(
+            geoLineRef.current,
+            { scaleX: 0.25 },
+            { scaleX: 1, ease: "none" },
+            0,
+          );
+        }
+      }, pinStage);
+
+      void document.fonts.ready.then(() => scheduleRefresh());
+
+      return () => {
+        ctx.revert();
+      };
+    });
+
+    return () => {
+      if (refreshTimerRef.current !== null) {
+        window.clearTimeout(refreshTimerRef.current);
+      }
+      mm.revert();
+    };
+  }, [scheduleRefresh]);
+
+  // Archive grid animations below the showcase
   useEffect(() => {
     const wrap = archiveSectionRef.current;
     if (!wrap) return;
@@ -192,20 +367,19 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
       return () => ctx.revert();
     });
 
-    ScrollTrigger.refresh();
+    scheduleRefresh();
     return () => mm.revert();
-  }, [discipline, showFullArchive]);
-
-  const atReelEnd = reelState.progress >= 0.975;
+  }, [discipline, showFullArchive, scheduleRefresh]);
 
   return (
-    <section id="work" className="relative overflow-hidden">
-      {/* Interactive 3D Arc Stage */}
+    <section id="work" className="relative overflow-x-clip">
+      {/* Pinned Horizontal Scroll-Scrub Showcase */}
       <div
+        ref={pinStageRef}
         data-surface-tone="dark"
-        style={{ fontFamily: "'Host Grotesk', sans-serif" }}
-        className="relative overflow-hidden bg-[#000000] text-[#FAFAF9]"
+        className="relative bg-[#000000] text-[#FAFAF9] md:h-[100svh] md:min-h-[640px] motion-reduce:h-auto motion-reduce:min-h-0 flex flex-col justify-between overflow-hidden"
       >
+        {/* Subtle ambient studio lighting */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
@@ -216,80 +390,222 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#000000] to-transparent"
+          className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#000000] to-transparent z-[1]"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#000000] to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#000000] to-transparent z-[1]"
         />
-        <ArcGallery
-          items={items}
-          loop={false}
-          curve={1}
-          split={1}
-          parallax={1}
-          accent="#FAFAF9"
-          ink="rgba(250,250,249,0.72)"
-          titleWeight={400}
-          captionWeight={300}
-          onProgress={(index, progress) => setReelState({ index, progress })}
-          onSelectItem={(_, index) => {
-            const project = PROJECTS[index];
-            if (project) onSelectProject(project);
-          }}
-          cursor={
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#E11D48] text-[12px] font-semibold text-white shadow-[0_16px_36px_-12px_rgba(0,0,0,0.7)]">
-              View
-            </span>
-          }
+
+        {/* Oversized background typography moving horizontally at slower parallax */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none hidden md:flex items-center absolute inset-0 z-[1] overflow-hidden select-none"
         >
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 mx-auto max-w-[1448px] px-5 pt-7 md:px-8 md:pt-9">
-            <div className="flex flex-col gap-2">
-              <span className="font-mono text-mono-sm text-[#FB7185] uppercase">
-                02 — Selected Work
-              </span>
-              <h2 className="text-[clamp(2rem,4vw,2.75rem)] leading-[1.09] font-medium tracking-[-0.025em] text-[#FAFAF9]">
-                Selected Work.{" "}
-                <span className="text-[#A3A3A0] pointer-coarse:hidden">
-                  Scroll or Drag.
+          <div
+            ref={bgTypeTrackRef}
+            className="flex items-center gap-16 whitespace-nowrap font-display font-bold text-[clamp(5.5rem,11.5vw,10rem)] leading-none tracking-[-0.04em] uppercase text-[#FAFAF9]/[0.035] will-change-transform pl-[6vw]"
+          >
+            <span>SELECTED WORK</span>
+            <span className="text-[#E11D48]/[0.08]">/</span>
+            <span>CREATIVE EXPERIMENTS</span>
+            <span className="text-[#0F766E]/[0.10]">/</span>
+            <span>MOKO ARCHIVE</span>
+            <span className="text-[#E11D48]/[0.08]">/</span>
+            <span>2026</span>
+          </div>
+        </div>
+
+        {/* Floating minimal geometric accents */}
+        <div
+          ref={geoRingRef}
+          aria-hidden="true"
+          className="pointer-events-none hidden md:flex items-center justify-center absolute top-28 right-12 lg:right-20 w-16 h-16 rounded-full border border-white/[0.12] z-[2] will-change-transform"
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-[#E11D48] -translate-y-8" />
+          <span className="w-2 h-px bg-white/30" />
+        </div>
+
+        <div
+          ref={geoCrossRef}
+          aria-hidden="true"
+          className="pointer-events-none hidden md:flex items-center justify-center absolute bottom-20 left-10 lg:left-16 w-8 h-8 z-[2] will-change-transform"
+        >
+          <span className="absolute w-full h-px bg-white/25" />
+          <span className="absolute h-full w-px bg-[#0F766E]/60" />
+        </div>
+
+        {/* Fixed Top Header inside Pinned Stage */}
+        <div className="relative z-10 w-full max-w-[1448px] mx-auto px-5 pt-24 md:px-8 md:pt-24 shrink-0">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-mono-sm text-[#FB7185] uppercase tracking-[0.18em]">
+                  02 — Selected Work
                 </span>
-                <span className="hidden text-[#A3A3A0] pointer-coarse:inline">
-                  Swipe to Browse.
+                <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.18em] text-[#737373]">
+                  · Creative Archive
+                </span>
+              </div>
+              <h2 className="font-headline text-[clamp(1.85rem,3.6vw,2.65rem)] leading-[1.08] font-medium tracking-[-0.025em] text-[#FAFAF9]">
+                Selected Work.{" "}
+                <span className="hidden md:inline motion-reduce:hidden text-[#A3A3A0]">
+                  Scroll to Explore.
+                </span>
+                <span className="md:hidden motion-reduce:inline text-[#A3A3A0]">
+                  Curated Studies.
                 </span>
               </h2>
             </div>
-          </div>
 
-          {/* Minimal finite reel progress & end-of-reel continuation cue */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-6 z-10 mx-auto max-w-[1448px] px-5 md:px-8">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-3.5 sm:pr-44">
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#A3A3A0] tabular-nums">
-                  {String(reelState.index + 1).padStart(2, "0")} /{" "}
-                  {String(PROJECTS.length).padStart(2, "0")}
-                </span>
-                <div className="h-[2px] w-28 sm:w-44 overflow-hidden rounded-full bg-white/15">
-                  <div
-                    className="h-full rounded-full bg-[#E11D48] transition-[width] duration-150"
-                    style={{
-                      width: `${Math.max(12.5, Math.round(reelState.progress * 100))}%`,
-                    }}
-                  />
-                </div>
+            {/* Subtle floating editorial annotation rail */}
+            <div className="hidden lg:block overflow-hidden max-w-md border-l border-white/10 pl-4">
+              <div
+                ref={labelTrackRef}
+                className="flex items-center gap-5 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.18em] text-[#737373] will-change-transform"
+              >
+                <span className="text-[#FAFAF9]/80">Selected Work</span>
+                <span className="text-[#E11D48]">·</span>
+                <span>Creative Experiments</span>
+                <span className="text-[#0F766E]">·</span>
+                <span>Web &amp; UI/UX</span>
+                <span className="text-[#E11D48]">·</span>
+                <span>Brand Identity</span>
+                <span className="text-[#0F766E]">·</span>
+                <span>Kinetic Film</span>
               </div>
-
-              <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#A3A3A0] transition-colors duration-200">
-                {atReelEnd ? (
-                  <span className="text-[#5EEAD4]">
-                    Reel complete · Continue scrolling ↓
-                  </span>
-                ) : (
-                  <span>Scroll to browse studies</span>
-                )}
-              </span>
             </div>
           </div>
-        </ArcGallery>
+        </div>
+
+        {/* WebGL 3D Scroll-Scrubbed ArcGallery (Desktop & Tablet) */}
+        <div className="hidden md:flex motion-reduce:hidden flex-1 min-h-0 relative z-10 flex-col w-full">
+          <ArcGallery
+            items={arcItems}
+            scrollControlled={true}
+            loop={false}
+            curve={1}
+            split={1}
+            parallax={1}
+            ratio={1.48}
+            accent="#FAFAF9"
+            ink="rgba(250,250,249,0.72)"
+            titleWeight={500}
+            captionWeight={400}
+            externalProgressRef={arcProgressRef}
+            wakeRef={arcWakeRef}
+            onMetricsChange={handleArcMetricsChange}
+            onSelectItem={(_, index) => {
+              const project = PROJECTS[index];
+              if (project) onSelectProject(project);
+            }}
+            className="flex-1 min-h-0 flex flex-col"
+            viewportClassName="relative flex-1 min-h-0 overflow-hidden select-none"
+            cursor={
+              <div className="w-16 h-16 rounded-full bg-[#E11D48] text-white font-label text-xs font-semibold flex items-center justify-center shadow-[0_14px_30px_-10px_rgba(225,29,72,0.7)]">
+                View
+              </div>
+            }
+          />
+        </div>
+
+        {/* Mobile (<768px) & Reduced-Motion Static Fallback Grid */}
+        <div className="relative z-10 grid grid-cols-1 md:hidden motion-reduce:grid md:motion-reduce:grid-cols-2 gap-8 px-5 py-8 motion-reduce:px-8 motion-reduce:py-10">
+          {PROJECTS.map((project, index) => (
+            <article key={project.id} className="w-full">
+              <button
+                type="button"
+                onClick={() => onSelectProject(project)}
+                data-studio-cursor="Case study"
+                className="group w-full text-left flex flex-col gap-3.5 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E11D48]"
+              >
+                <div className="flex items-center justify-between gap-3 px-0.5">
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#FB7185] tabular-nums">
+                      PROJECT {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span className="text-white/20" aria-hidden="true">
+                      /
+                    </span>
+                    <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#5EEAD4]">
+                      {project.disciplineTag}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[11px] text-[#737373] tabular-nums">
+                    {project.year}
+                  </span>
+                </div>
+
+                <div className="relative w-full aspect-[16/10] overflow-hidden rounded-[22px] bg-[#121212] border border-white/[0.09] transition-colors duration-300 group-hover:border-white/25">
+                  <StudioImage
+                    src={project.imageUrl}
+                    alt={project.imageAlt}
+                    figureLabel={project.figureLabel}
+                    tone={getStageTone(index)}
+                    onLoad={scheduleRefresh}
+                    className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-40 group-hover:opacity-80 transition-opacity duration-300"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-4 right-4 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#E11D48] text-white font-label text-xs font-semibold shadow-[0_14px_30px_-10px_rgba(0,0,0,0.8)] opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200"
+                  >
+                    <span>View</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-1.5 pt-0.5 px-0.5">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <h3 className="font-headline text-xl sm:text-2xl font-medium tracking-[-0.015em] text-[#FAFAF9] transition-all duration-200 group-hover:text-[#FB7185] group-hover:translate-x-1">
+                      {project.title}
+                    </h3>
+                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#737373] shrink-0">
+                      {project.indexLabel}
+                    </span>
+                  </div>
+                  <p className="font-body text-sm text-[#A3A3A0] leading-relaxed line-clamp-2 text-pretty">
+                    {project.summary}
+                  </p>
+                </div>
+              </button>
+            </article>
+          ))}
+        </div>
+
+        {/* Bottom Progress & Sequence Bar inside Pinned Stage */}
+        <div className="relative z-10 hidden md:block motion-reduce:hidden w-full max-w-[1448px] mx-auto px-5 pb-6 md:px-8 shrink-0">
+          <div className="relative flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-3.5">
+            <div
+              ref={geoLineRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-px left-0 h-px w-28 bg-[#0F766E] origin-left will-change-transform"
+            />
+            <div className="flex items-center gap-3">
+              <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#A3A3A0] tabular-nums">
+                <span ref={counterIndexRef}>01</span> /{" "}
+                {String(PROJECTS.length).padStart(2, "0")}
+              </span>
+              <div className="h-[2px] w-32 sm:w-48 overflow-hidden rounded-full bg-white/15">
+                <div
+                  ref={progressBarRef}
+                  className="h-full w-full rounded-full bg-[#E11D48] origin-left will-change-transform"
+                  style={{ transform: `scaleX(${1 / PROJECTS.length})` }}
+                />
+              </div>
+            </div>
+
+            <span
+              ref={statusCueRef}
+              className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#A3A3A0] transition-colors duration-200"
+            >
+              Scroll to explore studies
+            </span>
+          </div>
+        </div>
       </div>
 
       {/* Expressive Asymmetric Archive Grid */}
@@ -481,6 +797,7 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
                         alt={project.imageAlt}
                         figureLabel={project.figureLabel}
                         tone={frame.tone}
+                        onLoad={scheduleRefresh}
                         className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105"
                       />
                       <div

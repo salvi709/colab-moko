@@ -6,6 +6,8 @@ interface StudioImageProps {
   figureLabel?: string;
   className?: string;
   tone?: 'warm' | 'teal' | 'rose' | 'dark';
+  eager?: boolean;
+  onLoad?: () => void;
 }
 
 export function StudioImage({
@@ -14,6 +16,8 @@ export function StudioImage({
   figureLabel,
   className = '',
   tone = 'warm',
+  eager = false,
+  onLoad,
 }: StudioImageProps) {
   const [hasError, setHasError] = useState(false);
 
@@ -107,10 +111,14 @@ export function StudioImage({
     <img
       src={src}
       alt={alt}
-      loading="lazy"
+      loading={eager ? 'eager' : 'lazy'}
       decoding="async"
       referrerPolicy="no-referrer"
-      onError={() => setHasError(true)}
+      onLoad={() => onLoad?.()}
+      onError={() => {
+        setHasError(true);
+        onLoad?.();
+      }}
       className={className}
     />
   );
