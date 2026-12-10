@@ -107,6 +107,7 @@ export function MokoApproachSection() {
     <section
       ref={sectionRef}
       id="approach"
+      data-surface-tone="light"
       className="relative bg-gradient-to-b from-[#FAFAF9] via-[#FAFAF9] to-[#F4F3F0]/75 border-b border-[#111111]/[0.07]"
     >
       <div className="max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl py-section-gap">

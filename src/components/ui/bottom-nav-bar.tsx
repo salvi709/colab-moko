@@ -37,6 +37,7 @@ type BottomNavBarProps = {
   className?: string;
   defaultIndex?: number;
   stickyBottom?: boolean;
+  tone?: 'light' | 'dark';
 };
 
 export function BottomNavBar({
@@ -46,9 +47,11 @@ export function BottomNavBar({
   className,
   defaultIndex = 0,
   stickyBottom = false,
+  tone = 'light',
 }: BottomNavBarProps) {
   const [internalIndex, setInternalIndex] = useState(defaultIndex);
   const reduceMotion = useReducedMotion();
+  const isDark = tone === 'dark';
 
   const controlledIndex =
     activeHref !== undefined
@@ -80,7 +83,10 @@ export function BottomNavBar({
         }
         aria-label="Primary Section Navigation"
         className={cn(
-          'bg-white/90 backdrop-blur-xl border border-[#111111]/[0.08] rounded-full flex items-center p-1.5 gap-1 shadow-[0_14px_34px_-16px_rgba(17,17,17,0.16)] max-w-full',
+          'backdrop-blur-2xl backdrop-saturate-150 rounded-full flex items-center p-1.5 gap-1 max-w-full transition-colors duration-300',
+          isDark
+            ? 'bg-white/[0.08] border border-white/[0.15] shadow-[0_14px_34px_-16px_rgba(0,0,0,0.8)]'
+            : 'bg-white/75 border border-[#111111]/[0.09] shadow-[0_14px_34px_-16px_rgba(17,17,17,0.14)]',
           stickyBottom && 'fixed inset-x-0 bottom-4 mx-auto z-20 w-fit',
           className
         )}
@@ -99,10 +105,14 @@ export function BottomNavBar({
               aria-current={isActive ? 'location' : undefined}
               title={item.label}
               className={cn(
-                'relative flex items-center justify-center rounded-full h-9 min-w-[36px] px-2.5 transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-1',
+                'relative flex items-center justify-center rounded-full h-9 min-w-[36px] px-2.5 transition-colors duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-1',
                 isActive
-                  ? 'bg-deep-navy text-light-on-primary shadow-sm'
-                  : 'bg-transparent text-deep-navy/65 hover:text-deep-navy hover:bg-light-surface-container'
+                  ? isDark
+                    ? 'bg-[#FAFAF9] text-[#111111] shadow-sm'
+                    : 'bg-deep-navy text-light-on-primary shadow-sm'
+                  : isDark
+                    ? 'bg-transparent text-[#FAFAF9]/75 hover:text-[#FAFAF9] hover:bg-white/[0.12]'
+                    : 'bg-transparent text-deep-navy/65 hover:text-deep-navy hover:bg-light-surface-container'
               )}
             >
               <Icon
@@ -110,8 +120,12 @@ export function BottomNavBar({
                 strokeWidth={isActive ? 2.1 : 1.85}
                 aria-hidden="true"
                 className={cn(
-                  'shrink-0 transition-colors duration-150',
-                  isActive ? 'text-[#FB7185]' : 'text-current'
+                  'shrink-0 transition-colors duration-200',
+                  isActive
+                    ? isDark
+                      ? 'text-[#E11D48]'
+                      : 'text-[#FB7185]'
+                    : 'text-current'
                 )}
               />
 
@@ -136,7 +150,11 @@ export function BottomNavBar({
                 <span
                   className={cn(
                     'font-label text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap select-none pr-1 transition-opacity duration-150',
-                    isActive ? 'text-light-on-primary' : 'opacity-0'
+                    isActive
+                      ? isDark
+                        ? 'text-[#111111]'
+                        : 'text-light-on-primary'
+                      : 'opacity-0'
                   )}
                 >
                   {item.label}

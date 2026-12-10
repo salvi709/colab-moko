@@ -85,6 +85,7 @@ export function ServicesSection({ focusedServiceId }: ServicesSectionProps) {
     <section
       ref={sectionRef}
       id="services"
+      data-surface-tone="light"
       className="max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl py-section-gap border-b border-[#111111]/[0.07] overflow-hidden"
     >
       <LazyMotion features={domAnimation}>

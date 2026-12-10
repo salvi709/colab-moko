@@ -527,6 +527,7 @@ export function FoundersSection() {
       <section
         ref={sectionRef}
         id="founders"
+        data-surface-tone="light"
         aria-label="Moko Studio Founders"
         className="relative overflow-hidden bg-[#FAFAF9] text-[#111111] border-t border-[#111111]/[0.08]"
       >

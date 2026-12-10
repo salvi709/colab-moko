@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Header } from './components/Header';
 import { OpeningSection } from './components/OpeningSection';
 import { HeroSection } from './components/HeroSection';
@@ -14,12 +14,20 @@ import { CollaborationSection } from './components/CollaborationSection';
 import { ContactSection } from './components/ContactSection';
 import { FoundersSection } from './components/FoundersSection';
 import { Footer } from './components/Footer';
-import { CaseStudyModal } from './components/CaseStudyModal';
-import { MediaLightboxModal, type PlateItem } from './components/MediaLightboxModal';
-import { MokoAssistant } from './components/MokoAssistant';
+import type { PlateItem } from './components/MediaLightboxModal';
 import { ScrollProgressRule } from './components/StudioMotionPrimitives';
 import { StudioCursor } from './components/StudioCursor';
 import { HERO_MEDIA, BEYOND_MEDIA, type ProjectItem } from './data/studioData';
+
+const CaseStudyModal = lazy(() =>
+  import('./components/CaseStudyModal').then((m) => ({ default: m.CaseStudyModal }))
+);
+const MediaLightboxModal = lazy(() =>
+  import('./components/MediaLightboxModal').then((m) => ({ default: m.MediaLightboxModal }))
+);
+const MokoAssistant = lazy(() =>
+  import('./components/MokoAssistant').then((m) => ({ default: m.MokoAssistant }))
+);
 
 export default function App() {
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
@@ -117,18 +125,24 @@ export default function App() {
 
       <Footer />
 
-      <CaseStudyModal
-        project={selectedProject}
-        onClose={() => setSelectedProject(null)}
-        onEnquireSimilar={handleEnquireSimilar}
-      />
+      <Suspense fallback={null}>
+        {selectedProject && (
+          <CaseStudyModal
+            project={selectedProject}
+            onClose={() => setSelectedProject(null)}
+            onEnquireSimilar={handleEnquireSimilar}
+          />
+        )}
 
-      <MediaLightboxModal
-        plate={selectedPlate}
-        onClose={() => setSelectedPlate(null)}
-      />
+        {selectedPlate && (
+          <MediaLightboxModal
+            plate={selectedPlate}
+            onClose={() => setSelectedPlate(null)}
+          />
+        )}
 
-      <MokoAssistant onOpenProjectBrief={handleOpenBriefFromAssistant} />
+        <MokoAssistant onOpenProjectBrief={handleOpenBriefFromAssistant} />
+      </Suspense>
     </div>
   );
 }

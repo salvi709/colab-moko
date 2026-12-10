@@ -32,29 +32,23 @@ const HEADER_HEIGHT_OFFSET = 80;
 export function Header({ onStartProject }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeHref, setActiveHref] = useState<string>('#top');
-  const [isOverOpening, setIsOverOpening] = useState<boolean>(true);
+  const [isDarkSurface, setIsDarkSurface] = useState<boolean>(true);
 
   const visibleSectionsRef = useRef<Set<string>>(new Set());
   const lockUntilRef = useRef<number>(0);
 
-  useEffect(() => {
-    const openingEl = document.getElementById('opening');
-    if (!openingEl) {
-      setIsOverOpening(false);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setIsOverOpening(entry.isIntersecting && entry.intersectionRatio > 0.12);
-      },
-      {
-        threshold: [0, 0.12, 0.25],
+  const resolveSurfaceTone = useCallback(() => {
+    const toneZones = document.querySelectorAll<HTMLElement>('[data-surface-tone]');
+    const probeY = 44;
+    for (let i = toneZones.length - 1; i >= 0; i--) {
+      const zone = toneZones[i];
+      const rect = zone.getBoundingClientRect();
+      if (rect.top <= probeY && rect.bottom > probeY) {
+        setIsDarkSurface(zone.dataset.surfaceTone === 'dark');
+        return;
       }
-    );
-
-    observer.observe(openingEl);
-    return () => observer.disconnect();
+    }
+    setIsDarkSurface(window.scrollY < 48);
   }, []);
 
   const resolveActiveSection = useCallback(() => {
@@ -87,27 +81,30 @@ export function Header({ onStartProject }: HeaderProps) {
       el: document.getElementById(elementId),
     })).filter((item): item is { elementId: string; el: HTMLElement } => item.el !== null);
 
-    if (elements.length === 0) return;
+    const observer =
+      elements.length > 0
+        ? new IntersectionObserver(
+            (entries) => {
+              for (const entry of entries) {
+                if (entry.isIntersecting) {
+                  visibleSectionsRef.current.add(entry.target.id);
+                } else {
+                  visibleSectionsRef.current.delete(entry.target.id);
+                }
+              }
+              resolveActiveSection();
+            },
+            {
+              rootMargin: '-30% 0px -58% 0px',
+              threshold: 0,
+            }
+          )
+        : null;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            visibleSectionsRef.current.add(entry.target.id);
-          } else {
-            visibleSectionsRef.current.delete(entry.target.id);
-          }
-        }
-        resolveActiveSection();
-      },
-      {
-        rootMargin: '-30% 0px -58% 0px',
-        threshold: 0,
+    if (observer) {
+      for (const { el } of elements) {
+        observer.observe(el);
       }
-    );
-
-    for (const { el } of elements) {
-      observer.observe(el);
     }
 
     let rafId = 0;
@@ -116,18 +113,22 @@ export function Header({ onStartProject }: HeaderProps) {
       rafId = window.requestAnimationFrame(() => {
         rafId = 0;
         resolveActiveSection();
+        resolveSurfaceTone();
       });
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
     resolveActiveSection();
+    resolveSurfaceTone();
 
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [resolveActiveSection]);
+  }, [resolveActiveSection, resolveSurfaceTone]);
 
   const navigateToSection = useCallback((href: string) => {
     setMobileMenuOpen(false);
@@ -160,12 +161,14 @@ export function Header({ onStartProject }: HeaderProps) {
     [navigateToSection]
   );
 
+  const useDarkGlass = isDarkSurface;
+
   return (
     <header
-      className={`fixed top-0 inset-x-0 z-40 transition-colors duration-300 ${
-        isOverOpening && !mobileMenuOpen
-          ? 'bg-gradient-to-b from-black/60 via-black/25 to-transparent border-b border-white/[0.08]'
-          : 'bg-[#FAFAF9]/90 backdrop-blur-xl border-b border-[#111111]/[0.07]'
+      className={`fixed top-0 inset-x-0 z-40 backdrop-blur-2xl backdrop-saturate-150 transition-colors duration-300 ${
+        useDarkGlass
+          ? 'bg-black/55 border-b border-white/[0.10] shadow-[0_12px_32px_-16px_rgba(0,0,0,0.85)]'
+          : 'bg-white/65 border-b border-[#111111]/[0.08] shadow-[0_10px_28px_-16px_rgba(17,17,17,0.10)]'
       }`}
     >
       <div className="max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl h-20 flex md:grid md:grid-cols-[1fr_auto_1fr] items-center justify-between gap-unit-md">
@@ -178,7 +181,7 @@ export function Header({ onStartProject }: HeaderProps) {
               navigateToSection('#top');
             }}
             className={`font-display text-xl font-bold tracking-tight whitespace-nowrap shrink-0 transition-colors duration-200 hover:text-[#E11D48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 ${
-              isOverOpening && !mobileMenuOpen
+              useDarkGlass
                 ? 'text-[#FAFAF9] focus-visible:outline-[#FAFAF9]'
                 : 'text-[#111111] focus-visible:outline-[#111111]'
             }`}
@@ -193,6 +196,7 @@ export function Header({ onStartProject }: HeaderProps) {
             items={DEFAULT_NAV_ITEMS}
             activeHref={activeHref}
             onSelect={handleSelectNavItem}
+            tone={useDarkGlass ? 'dark' : 'light'}
           />
         </div>
 
@@ -202,16 +206,16 @@ export function Header({ onStartProject }: HeaderProps) {
             <button
               type="button"
               onClick={onStartProject}
-              className={`group inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full whitespace-nowrap shrink-0 transition-all duration-200 hover:bg-[#E11D48] hover:text-white hover:-translate-y-0.5 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                isOverOpening && !mobileMenuOpen
-                  ? 'bg-[#FAFAF9] text-[#111111] shadow-[0_12px_26px_-12px_rgba(0,0,0,0.65)] focus-visible:outline-[#FAFAF9]'
-                  : 'bg-[#111111] text-white shadow-[0_12px_26px_-12px_rgba(17,17,17,0.45)] focus-visible:outline-[#111111]'
+              className={`group inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full whitespace-nowrap shrink-0 backdrop-blur-md transition-all duration-200 hover:bg-[#E11D48] hover:text-white hover:-translate-y-0.5 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                useDarkGlass
+                  ? 'bg-[#FAFAF9]/92 text-[#111111] shadow-[0_12px_26px_-12px_rgba(0,0,0,0.65)] focus-visible:outline-[#FAFAF9]'
+                  : 'bg-[#111111]/95 text-white shadow-[0_12px_26px_-12px_rgba(17,17,17,0.45)] focus-visible:outline-[#111111]'
               }`}
             >
               <span className="font-label text-label-lg">Start a project</span>
               <ArrowUpRight
                 className={`w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-white ${
-                  isOverOpening && !mobileMenuOpen ? 'text-[#E11D48]' : 'text-white/80'
+                  useDarkGlass ? 'text-[#E11D48]' : 'text-white/80'
                 }`}
                 aria-hidden="true"
               />
@@ -223,10 +227,10 @@ export function Header({ onStartProject }: HeaderProps) {
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-expanded={mobileMenuOpen}
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className={`md:hidden inline-flex items-center justify-center w-11 h-11 border rounded-xl shadow-xs transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 ${
-              isOverOpening && !mobileMenuOpen
-                ? 'border-white/20 bg-black/50 text-[#FAFAF9] hover:bg-black/75 focus-visible:outline-[#FAFAF9]'
-                : 'border-[#111111]/12 bg-white text-[#111111] hover:bg-[#F4F4F1] focus-visible:outline-[#111111]'
+            className={`md:hidden inline-flex items-center justify-center w-11 h-11 border rounded-xl backdrop-blur-md shadow-xs transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 ${
+              useDarkGlass
+                ? 'border-white/18 bg-white/[0.08] text-[#FAFAF9] hover:bg-white/[0.16] focus-visible:outline-[#FAFAF9]'
+                : 'border-[#111111]/12 bg-white/80 text-[#111111] hover:bg-[#F4F4F1] focus-visible:outline-[#111111]'
             }`}
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -237,7 +241,11 @@ export function Header({ onStartProject }: HeaderProps) {
       {mobileMenuOpen && (
         <nav
           aria-label="Mobile Navigation"
-          className="md:hidden border-t border-[#111111]/[0.07] bg-[#FAFAF9]/98 backdrop-blur-lg px-unit-lg py-unit-md flex flex-col gap-1.5"
+          className={`md:hidden border-t backdrop-blur-2xl px-unit-lg py-unit-md flex flex-col gap-1.5 ${
+            useDarkGlass
+              ? 'border-white/[0.10] bg-black/80'
+              : 'border-[#111111]/[0.07] bg-white/85'
+          }`}
         >
           {DEFAULT_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -250,13 +258,25 @@ export function Header({ onStartProject }: HeaderProps) {
                 aria-current={isActive ? 'location' : undefined}
                 className={`flex items-center gap-3 px-4 py-2.5 rounded-2xl text-left transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-[#111111] text-white'
-                    : 'text-[#111111] hover:bg-[#EFEFED]'
+                    ? useDarkGlass
+                      ? 'bg-[#FAFAF9] text-[#111111]'
+                      : 'bg-[#111111] text-white'
+                    : useDarkGlass
+                      ? 'text-[#FAFAF9]/85 hover:bg-white/[0.10]'
+                      : 'text-[#111111] hover:bg-[#EFEFED]'
                 }`}
               >
                 <Icon
                   size={17}
-                  className={isActive ? 'text-[#FB7185]' : 'text-[#737373]'}
+                  className={
+                    isActive
+                      ? useDarkGlass
+                        ? 'text-[#E11D48]'
+                        : 'text-[#FB7185]'
+                      : useDarkGlass
+                        ? 'text-[#A3A3A3]'
+                        : 'text-[#737373]'
+                  }
                   aria-hidden="true"
                 />
                 <span className="font-label text-label-lg uppercase tracking-wider">

@@ -144,16 +144,17 @@ export function PhilosophySection() {
     <section
       ref={sectionRef}
       id="philosophy"
-      className="relative overflow-hidden bg-[#111111] text-[#FAFAF9] py-section-gap-lg border-b border-white/10"
+      data-surface-tone="dark"
+      className="relative overflow-hidden bg-[#000000] text-[#FAFAF9] py-section-gap-lg border-b border-white/10"
     >
       {/* Subtle Studio Ambient Lighting */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-28 right-0 w-[460px] h-[460px] rounded-full bg-[#E11D48]/[0.1] blur-[130px]"
+        className="pointer-events-none absolute top-14 right-0 w-[460px] h-[460px] rounded-full bg-[#E11D48]/[0.09] blur-[140px]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-32 -left-24 w-[420px] h-[420px] rounded-full bg-[#0F766E]/[0.11] blur-[130px]"
+        className="pointer-events-none absolute -bottom-32 -left-24 w-[420px] h-[420px] rounded-full bg-[#0F766E]/[0.1] blur-[140px]"
       />
 
       {/* Oversized scroll-scrubbed background display word */}

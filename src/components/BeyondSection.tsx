@@ -99,6 +99,7 @@ export function BeyondSection({ onInspectSpatialStudy }: BeyondSectionProps) {
     <section
       ref={sectionRef}
       id="beyond"
+      data-surface-tone="dark"
       className="relative bg-[#111111] text-[#FAFAF9] py-section-gap-lg overflow-hidden"
     >
       <div

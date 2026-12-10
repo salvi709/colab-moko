@@ -60,6 +60,7 @@ export function CollaborationSection() {
     <section
       ref={sectionRef}
       id="collaboration"
+      data-surface-tone="light"
       className="max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl py-section-gap border-b border-[#111111]/[0.07] overflow-hidden"
     >
       <div className="grid grid-cols-12 gap-unit-xl items-center">

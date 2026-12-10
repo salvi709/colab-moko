@@ -24,6 +24,12 @@ export const SILK_PALETTES = {
     mode: "light",
     secondaryAccent: "#BE123C",
   },
+  mokoDark: {
+    colors: ["#000000", "#070707", "#141414", "#E11D48"],
+    text: "#FAFAF9",
+    mode: "dark",
+    secondaryAccent: "#FB7185",
+  },
   claret: {
     colors: ["#16050a", "#5e1120", "#b5493c", "#f2d4b0"],
     text: "#f7ebdd",
@@ -182,13 +188,14 @@ const CSS =
   ".smh-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}" +
   ".smh-fallback{position:absolute;inset:0;z-index:0;background:radial-gradient(120% 90% at 75% 30%,color-mix(in oklab,var(--smh-c3) 18%,var(--smh-c1)),var(--smh-bg) 74%)}" +
   ".smh-shade{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(102deg,color-mix(in oklab,var(--smh-bg) 86%,transparent) 0%,color-mix(in oklab,var(--smh-c2) 56%,transparent) 44%,color-mix(in oklab,var(--smh-c1) 12%,transparent) 74%,transparent 100%)}" +
-  ".smh-root[data-mode='dark'] .smh-shade{background:linear-gradient(to top,color-mix(in oklab,var(--smh-c0) 70%,transparent),transparent 58%)}" +
+  ".smh-root[data-mode='dark'] .smh-shade{background:linear-gradient(to bottom,var(--smh-bg) 0%,color-mix(in oklab,var(--smh-bg) 78%,transparent) 9%,transparent 26%,transparent 74%,color-mix(in oklab,var(--smh-bg) 78%,transparent) 91%,var(--smh-bg) 100%),linear-gradient(102deg,color-mix(in oklab,var(--smh-bg) 78%,transparent) 0%,transparent 62%)}" +
   ".smh-inner{position:relative;z-index:2;width:100%;max-width:1440px;margin:0 auto;display:flex;flex-direction:column;justify-content:space-between;padding:7.25rem var(--spacing-unit-lg,24px) 5rem;pointer-events:none}" +
   "@media (min-width:1024px){.smh-inner{padding:8.25rem var(--spacing-unit-2xl,48px) 5.5rem}}" +
   ".smh-eyebrow{display:inline-flex;align-items:center;gap:12px;font-family:var(--font-mono,'JetBrains Mono',monospace);font-size:0.6875rem;line-height:1.4;letter-spacing:0.08em;font-weight:500;text-transform:uppercase;color:color-mix(in oklab,var(--smh-text) 62%,transparent)}" +
   ".smh-eyebrow-rule{width:24px;height:1px;background:var(--smh-c3);flex-shrink:0}" +
   ".smh-h{margin:1.25rem 0 0;font-family:var(--font-display,'Bricolage Grotesque',sans-serif);font-weight:700;font-size:clamp(2.65rem,7.2vw,5.75rem);line-height:0.98;letter-spacing:-0.03em;max-width:13ch;text-wrap:balance;color:var(--smh-text)}" +
   ".smh-h em{font-family:var(--font-editorial-serif,'Cormorant Garamond',Georgia,serif);font-style:italic;font-weight:700;font-size:1.02em;line-height:0.92;letter-spacing:-0.02em;color:var(--smh-c3);display:inline-flex;align-items:center;padding:0.04em 0.34em 0.11em;margin:0 0.04em;border:2px solid var(--smh-c3);border-radius:18px;background:color-mix(in oklab,var(--smh-bg) 76%,transparent);box-shadow:0 14px 32px -14px color-mix(in oklab,var(--smh-c3) 42%,transparent),inset 0 1px 0 rgba(255,255,255,0.88);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);vertical-align:baseline}" +
+  ".smh-root[data-mode='dark'] .smh-h em{color:var(--smh-accent2);border-color:color-mix(in oklab,var(--smh-c3) 84%,white 16%);background:rgba(10,10,10,0.72);box-shadow:0 14px 32px -14px color-mix(in oklab,var(--smh-c3) 48%,transparent),inset 0 1px 0 rgba(255,255,255,0.16)}" +
   ".smh-line{display:block;overflow:hidden;padding:0.16em 0.12em;margin:-0.16em -0.12em}" +
   ".smh-line>span{display:inline-block;transform:translateY(105%);transition:transform 1.15s cubic-bezier(.16,1,.3,1)}" +
   ".smh-in .smh-line>span{transform:none}" +
@@ -205,8 +212,10 @@ const CSS =
   ".smh-primary svg{transition:transform .35s cubic-bezier(.3,1.5,.5,1),color .22s;color:var(--smh-c3)}" +
   ".smh-primary:hover svg{transform:translate(2px,-2px);color:#FFFFFF}" +
   ".smh-ghost{background:color-mix(in oklab,var(--smh-bg) 82%,transparent);color:var(--smh-text);border-color:color-mix(in oklab,var(--smh-c3) 34%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}" +
+  ".smh-root[data-mode='dark'] .smh-ghost{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.2)}" +
   ".smh-ghost:hover{background:var(--smh-c3);color:#FFFFFF;border-color:var(--smh-c3);transform:translateY(-2px)}" +
   ".smh-play{display:grid;place-items:center;width:22px;height:22px;margin-left:-6px;border-radius:50%;background:color-mix(in oklab,var(--smh-c3) 12%,transparent);color:var(--smh-c3);transition:background-color .22s,color .22s}" +
+  ".smh-root[data-mode='dark'] .smh-play{background:color-mix(in oklab,var(--smh-c3) 22%,transparent);color:var(--smh-accent2)}" +
   ".smh-ghost:hover .smh-play{background:rgba(255,255,255,0.22);color:#FFFFFF}" +
   ".smh-cap{font-family:var(--font-mono,'JetBrains Mono',monospace);font-size:0.6875rem;letter-spacing:0.08em;text-transform:uppercase;color:color-mix(in oklab,var(--smh-text) 62%,transparent);text-align:right;line-height:1.7;white-space:pre-line}" +
   "@media (min-width:768px){.smh-cap{padding-right:10.5rem}}" +
@@ -567,6 +576,7 @@ export function SilkMeshShaderHero({
       ref={setSectionRef}
       id={id}
       data-mode={isLight ? "light" : "dark"}
+      data-surface-tone={isLight ? "light" : "dark"}
       className={
         "smh-root" +
         (ready ? " smh-in" : "") +

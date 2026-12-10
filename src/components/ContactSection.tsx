@@ -141,6 +141,7 @@ export function ContactSection({
     <section
       ref={sectionRef}
       id="contact"
+      data-surface-tone="dark"
       className="relative overflow-hidden bg-[#111111] text-[#FAFAF9] py-section-gap-lg"
     >
       {/* Ambient studio lighting */}

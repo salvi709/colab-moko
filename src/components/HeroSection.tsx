@@ -117,12 +117,11 @@ export function HeroSection({ onInspectHeroMedia }: HeroSectionProps) {
     <SilkMeshShaderHero
       id="hero"
       sectionRef={sectionRef}
-      palette="moko"
+      palette="mokoDark"
       speed={0.85}
       mesh={0.2}
       rings={true}
       height="min(88svh, 860px)"
-      className="border-b border-[#111111]/[0.07]"
       eyebrow="00 — Digital Architecture & Visual Direction"
       title={'Crafting\nquietly *bold*\nsystems.'}
       description="Moko Studio is an independent creative collaboration shaping web experiences, brand identities, and motion systems where editorial discipline meets technical craft."
@@ -144,10 +143,12 @@ export function HeroSection({ onInspectHeroMedia }: HeroSectionProps) {
           <FloatingStudioMarker
             label="Creative Direction"
             coordinate="00 / 2026"
+            tone="dark"
             variant="crosshair"
           />
           <FloatingStudioMarker
             label="Visual Storytelling"
+            tone="dark"
             variant="line"
           />
         </div>
@@ -156,7 +157,7 @@ export function HeroSection({ onInspectHeroMedia }: HeroSectionProps) {
         <div
           ref={bgWordRef}
           aria-hidden="true"
-          className="pointer-events-none select-none absolute -bottom-7 left-0 right-0 z-[1] font-display text-[clamp(5.5rem,17vw,15rem)] font-bold leading-none tracking-[-0.04em] text-[#E11D48]/[0.05] whitespace-nowrap will-change-transform"
+          className="pointer-events-none select-none absolute -bottom-7 left-0 right-0 z-[1] font-display text-[clamp(5.5rem,17vw,15rem)] font-bold leading-none tracking-[-0.04em] text-[#FAFAF9]/[0.035] whitespace-nowrap will-change-transform"
         >
           SYSTEMS · FORM · RHYTHM
         </div>
@@ -167,7 +168,7 @@ export function HeroSection({ onInspectHeroMedia }: HeroSectionProps) {
           aria-hidden="true"
           className="pointer-events-none hidden lg:block absolute top-32 right-14 z-[2] will-change-transform"
         >
-          <CircularStamp size={96} tone="light" />
+          <CircularStamp size={96} tone="dark" />
         </div>
       }
     />

@@ -202,8 +202,9 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
     <section id="work" className="relative overflow-hidden">
       {/* Interactive 3D Arc Stage */}
       <div
+        data-surface-tone="dark"
         style={{ fontFamily: "'Host Grotesk', sans-serif" }}
-        className="relative overflow-hidden bg-[#111111] text-[#FAFAF9]"
+        className="relative overflow-hidden bg-[#000000] text-[#FAFAF9]"
       >
         <div
           aria-hidden="true"
@@ -212,6 +213,14 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
             background:
               "radial-gradient(50% 45% at 85% 20%, rgba(225, 29, 72, 0.08), transparent 70%), radial-gradient(45% 45% at 15% 80%, rgba(15, 118, 110, 0.09), transparent 72%)",
           }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#000000] to-transparent"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#000000] to-transparent"
         />
         <ArcGallery
           items={items}
@@ -286,12 +295,89 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
       {/* Expressive Asymmetric Archive Grid */}
       <div
         ref={archiveSectionRef}
-        className="bg-[#FAFAF9] border-b border-[#111111]/[0.07] pb-section-gap"
+        data-surface-tone="light"
+        className="relative bg-[#FAFAF9] pt-[clamp(360px,40vw,540px)] pb-[clamp(380px,42vw,560px)]"
       >
-        {/* Scroll-scrubbed editorial divider ribbon connecting dark reel to light archive */}
+        {/* Expanded seamless monochromatic Black (#000000) -> White (#FAFAF9) gradient spanning the top boundary */}
         <div
           aria-hidden="true"
-          className="overflow-hidden border-b border-[#111111]/[0.08] bg-[#F4F4F1] py-3.5 mb-section-gap"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[clamp(360px,40vw,540px)]"
+          style={{
+            backgroundImage:
+              "linear-gradient(to bottom, #000000 0%, #040404 6%, #0B0B0B 13%, #151515 20%, #222222 27%, #323232 35%, #454545 43%, #5B5B5B 51%, #737373 59%, #8C8C8C 67%, #A6A6A6 74%, #BEBEBD 81%, #D4D4D3 87%, #E6E6E5 92%, #F3F3F2 96%, #FAFAF9 100%)",
+          }}
+        >
+          {/* Upper dark half marker so fixed navbar stays black glass until background lightens */}
+          <div
+            data-surface-tone="dark"
+            className="absolute inset-x-0 top-0 h-[54%]"
+          />
+
+          {/* Creative Studio Interlude resting naturally inside the upper dark dissolve */}
+          <div className="relative max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl pt-12 sm:pt-16 md:pt-20 flex flex-col gap-3 sm:gap-4">
+            <div className="flex items-center justify-between gap-4">
+              <span className="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-[#5EEAD4]">
+                [ INTERLUDE · SHADOW TO PAPER ]
+              </span>
+              <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.18em] text-[#A3A3A3]">
+                TYPOGRAPHY · PROPORTION · CRAFT
+              </span>
+            </div>
+            <p className="font-headline text-lg sm:text-2xl md:text-[1.75rem] leading-[1.32] text-[#FAFAF9]/90 max-w-2xl text-balance">
+              Every study begins in{" "}
+              <span
+                style={{ fontFamily: "var(--font-editorial-serif)" }}
+                className="italic font-semibold text-[#FB7185] text-[1.08em]"
+              >
+                quiet contrast
+              </span>
+              —where form is stripped to intent—before stepping onto warm studio paper.
+            </p>
+          </div>
+        </div>
+
+        {/* Expanded seamless monochromatic White (#FAFAF9) -> Black (#000000) gradient dissolving into Philosophy */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[clamp(340px,38vw,500px)] flex flex-col justify-end"
+          style={{
+            backgroundImage:
+              "linear-gradient(to bottom, #FAFAF9 0%, #F3F3F2 4%, #E6E6E5 8%, #D4D4D3 13%, #BEBEBD 19%, #A6A6A6 26%, #8C8C8C 33%, #737373 41%, #5B5B5B 49%, #454545 57%, #323232 65%, #222222 73%, #151515 80%, #0B0B0B 87%, #040404 94%, #000000 100%)",
+          }}
+        >
+          {/* Lower dark half marker so fixed navbar returns to black glass as darkness settles */}
+          <div
+            data-surface-tone="dark"
+            className="absolute inset-x-0 bottom-0 h-[52%]"
+          />
+
+          {/* Creative Studio Threshold resting naturally inside the lower dark dissolve */}
+          <div className="relative max-w-[1440px] w-full mx-auto px-unit-lg lg:px-unit-2xl pb-10 sm:pb-14 md:pb-16 flex flex-col gap-3 sm:gap-4">
+            <div className="flex items-center justify-between gap-4">
+              <span className="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-[#FB7185]">
+                [ THRESHOLD · BEYOND THE SURFACE ]
+              </span>
+              <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.18em] text-[#A3A3A3]">
+                INTENT · CLARITY · LONGEVITY
+              </span>
+            </div>
+            <p className="font-headline text-lg sm:text-2xl md:text-[1.75rem] leading-[1.32] text-[#FAFAF9]/90 max-w-2xl text-balance">
+              When ornament falls away,{" "}
+              <span
+                style={{ fontFamily: "var(--font-editorial-serif)" }}
+                className="italic font-semibold text-[#5EEAD4] text-[1.08em]"
+              >
+                only conviction
+              </span>{" "}
+              remains—the quiet architecture behind every frame we build.
+            </p>
+          </div>
+        </div>
+
+        {/* Scroll-scrubbed editorial divider ribbon resting cleanly as the surface settles into #FAFAF9 */}
+        <div
+          aria-hidden="true"
+          className="relative z-10 overflow-hidden border-y border-[#111111]/[0.08] bg-transparent py-3.5 mb-section-gap"
         >
           <div
             ref={ribbonTrackRef}
@@ -317,7 +403,7 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
           </div>
         </div>
 
-        <div className="max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl flex flex-col gap-unit-xl">
+        <div className="relative z-10 max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl flex flex-col gap-unit-xl">
           <div ref={indexHeaderRef}>
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-unit-lg pb-unit-lg border-b border-[#111111]/[0.08]">
               <div className="flex flex-col gap-2">

@@ -56,7 +56,11 @@ export function Footer() {
   };
 
   return (
-    <div onClick={handleAnchorClick} className="border-t border-[#111111]/[0.08]">
+    <div
+      data-surface-tone="light"
+      onClick={handleAnchorClick}
+      className="border-t border-[#111111]/[0.08]"
+    >
       <RidgelineDitherFooter
         preset="moko"
         seed={14}

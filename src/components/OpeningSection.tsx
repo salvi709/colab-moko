@@ -111,8 +111,9 @@ export function OpeningSection({ onExplore }: OpeningSectionProps) {
     <section
       ref={sectionRef}
       id="opening"
+      data-surface-tone="dark"
       aria-label="Moko Studio Introduction"
-      className="relative w-full min-h-[100svh] h-[100svh] overflow-hidden bg-[#000000] text-[#FAFAF9] border-b border-[#111111]/[0.15]"
+      className="relative w-full min-h-[100svh] h-[100svh] overflow-hidden bg-[#000000] text-[#FAFAF9]"
     >
       <div ref={arcsWrapRef} className="w-full h-full will-change-transform">
         <ChromeArcs
@@ -130,6 +131,16 @@ export function OpeningSection({ onExplore }: OpeningSectionProps) {
             style={{
               background:
                 'radial-gradient(54% 48% at 50% 50%, rgba(0, 0, 0, 0.56) 0%, rgba(0, 0, 0, 0.22) 58%, rgba(0, 0, 0, 0) 100%)',
+            }}
+          />
+
+          {/* Smooth bottom dissolve so ChromeArcs light streaks melt seamlessly into the black Hero section below */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-44 sm:h-56 z-[3]"
+            style={{
+              backgroundImage:
+                'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.16) 24%, rgba(0, 0, 0, 0.48) 52%, rgba(0, 0, 0, 0.82) 78%, #000000 100%)',
             }}
           />
 
