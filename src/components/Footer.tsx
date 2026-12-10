@@ -1,97 +1,82 @@
-import { Magnetic } from './Magnetic';
+import type { MouseEvent } from 'react';
+import { RidgelineDitherFooter } from './ui/ridgeline-dither-footer';
 import { prefersReducedMotion } from '../lib/gsap';
 
+const MOKO_FOOTER_COLUMNS = [
+  {
+    title: 'Index',
+    links: [
+      { label: 'Work', href: '#work' },
+      { label: 'Philosophy', href: '#philosophy' },
+      { label: 'Approach', href: '#approach' },
+      { label: 'Process', href: '#process' },
+      { label: 'Capabilities', href: '#capabilities' },
+    ],
+  },
+  {
+    title: 'Disciplines',
+    links: [
+      { label: 'Web Development', href: '#services' },
+      { label: 'UI/UX Design', href: '#services' },
+      { label: 'Branding', href: '#services' },
+      { label: 'Video Editing', href: '#services' },
+    ],
+  },
+  {
+    title: 'Studio',
+    links: [
+      { label: 'Founders', href: '#founders' },
+      { label: 'Start a project', href: '#contact' },
+      { label: 'hello@mokostudio.example', href: 'mailto:hello@mokostudio.example' },
+      { label: 'Back to top ↑', href: '#top' },
+    ],
+  },
+];
+
 export function Footer() {
-  const scrollToTop = () => {
-    window.scrollTo({
-      top: 0,
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-    });
+  const handleAnchorClick = (e: MouseEvent<HTMLDivElement>) => {
+    const anchor = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="#"]');
+    if (!anchor) return;
+    const href = anchor.getAttribute('href');
+    if (!href) return;
+
+    e.preventDefault();
+    const behavior: ScrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth';
+
+    if (href === '#top' || href === '#') {
+      window.scrollTo({ top: 0, behavior });
+      return;
+    }
+
+    const target = document.getElementById(href.slice(1));
+    if (target) {
+      const top = target.getBoundingClientRect().top + window.scrollY - 80;
+      window.scrollTo({ top: Math.max(0, top), behavior });
+    }
   };
 
   return (
-    <footer className="bg-[#F4F4F1] py-unit-2xl border-t border-[#111111]/[0.08]">
-      <div className="max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl flex flex-col gap-unit-2xl">
-        <div className="grid grid-cols-12 gap-unit-lg items-start">
-          <div className="col-span-12 md:col-span-4 flex flex-col gap-unit-sm">
-            <span className="font-display text-xl font-bold tracking-tight text-[#111111]">
-              Moko Studio
-            </span>
-            <p className="font-body text-body-md text-[#737373] max-w-xs text-pretty">
-              Independent creative studio for web, identity, graphic design, and motion.
-            </p>
-          </div>
-
-          <div className="col-span-6 md:col-span-2 flex flex-col gap-unit-sm">
-            <span className="font-mono text-mono-sm text-[#0F766E] uppercase">
-              Index
-            </span>
-            <a href="#work" className="kinetic-link self-start font-body text-body-md font-medium text-[#111111]">
-              Work
-            </a>
-            <a href="#philosophy" className="kinetic-link self-start font-body text-body-md font-medium text-[#111111]">
-              Philosophy
-            </a>
-            <a href="#approach" className="kinetic-link self-start font-body text-body-md font-medium text-[#111111]">
-              Approach
-            </a>
-            <a href="#process" className="kinetic-link self-start font-body text-body-md font-medium text-[#111111]">
-              Process
-            </a>
-            <a href="#capabilities" className="kinetic-link self-start font-body text-body-md font-medium text-[#111111]">
-              Capabilities
-            </a>
-          </div>
-
-          <div className="col-span-6 md:col-span-3 flex flex-col gap-unit-sm">
-            <span className="font-mono text-mono-sm text-[#0F766E] uppercase">
-              Disciplines
-            </span>
-            <a href="#services" className="kinetic-link self-start font-body text-body-md font-medium text-[#111111]">
-              Web Development
-            </a>
-            <a href="#services" className="kinetic-link self-start font-body text-body-md font-medium text-[#111111]">
-              UI/UX Design
-            </a>
-            <a href="#services" className="kinetic-link self-start font-body text-body-md font-medium text-[#111111]">
-              Branding
-            </a>
-            <a href="#services" className="kinetic-link self-start font-body text-body-md font-medium text-[#111111]">
-              Video Editing
-            </a>
-          </div>
-
-          <div className="col-span-12 md:col-span-3 flex flex-col gap-unit-sm">
-            <span className="font-mono text-mono-sm text-[#0F766E] uppercase">
-              Location
-            </span>
-            <span className="font-body text-body-md text-[#737373]">
-              Tokyo · Zurich · Remote
-            </span>
-            <a
-              href="mailto:hello@mokostudio.example"
-              className="kinetic-link self-start font-body text-body-md font-medium text-[#111111]"
-            >
-              hello@mokostudio.example
-            </a>
-          </div>
-        </div>
-
-        <div className="pt-unit-lg sm:pr-36 border-t border-[#111111]/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-unit-md">
-          <span className="font-mono text-mono-sm text-[#737373] uppercase">
-            © 2026 Moko Studio. All rights reserved.
-          </span>
-          <Magnetic strength={0.22}>
-            <button
-              type="button"
-              onClick={scrollToTop}
-              className="inline-flex items-center gap-2 rounded-full bg-white border border-[#111111]/10 px-4 py-2 font-mono text-mono-sm text-[#111111] uppercase hover:bg-[#111111] hover:text-[#FAFAF9] transition-all duration-200 cursor-pointer"
-            >
-              Back to top ↑
-            </button>
-          </Magnetic>
-        </div>
-      </div>
-    </footer>
+    <div onClick={handleAnchorClick} className="border-t border-[#111111]/[0.08]">
+      <RidgelineDitherFooter
+        preset="moko"
+        seed={14}
+        ridges={6}
+        pixel={2}
+        mist={0.78}
+        drift={0.9}
+        name="Moko Studio"
+        brandHref="#top"
+        tagline="Independent creative studio for web, identity, graphic design, and motion. Tokyo · Zurich · Remote."
+        columns={MOKO_FOOTER_COLUMNS}
+        socials={[]}
+        copyright="© 2026 Moko Studio. All rights reserved."
+        credit={{ label: 'Prajwal & Sarthak', href: '#founders' }}
+        maxWidth="1440px"
+        height="640px"
+        sceneMinHeight="260px"
+        fontFamily='"Plus Jakarta Sans", sans-serif'
+        monoFamily='"JetBrains Mono", monospace'
+      />
+    </div>
   );
 }

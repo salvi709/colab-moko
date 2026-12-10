@@ -1,4 +1,9 @@
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { ArrowUpRight, X } from 'lucide-react';
 import Elias, { type EliasBook, type EliasTheme } from './ui/elias-author-hero';
+import { FloatingStudioMarker } from './StudioMotionPrimitives';
+import { Magnetic } from './Magnetic';
+import { gsap, prefersReducedMotion } from '../lib/gsap';
 
 /**
  * Generates high-contrast monochrome editorial cut-out portraits (1072x1336 ratio)
@@ -30,30 +35,20 @@ function buildEditorialPortrait(variant: 'one' | 'two'): string {
       <stop offset="100%" stop-color="#b8b8b8"/>
     </linearGradient>
   </defs>
-  <!-- Coat shoulders & torso -->
   <path d="M52 1336 C68 1060 120 825 268 725 L398 670 L674 670 L812 732 C956 832 1006 1068 1022 1336 Z" fill="url(#coat1)"/>
-  <!-- Coat folds & structured tailoring -->
   <path d="M235 760 C272 955 292 1140 296 1336 L342 1336 C334 1130 318 930 278 732 Z" fill="#101010" opacity="0.65"/>
   <path d="M845 768 C808 960 788 1142 782 1336 L736 1336 C746 1132 762 935 798 738 Z" fill="#3a3a3a" opacity="0.45"/>
-  <!-- Inner knit / collar -->
   <path d="M396 672 L536 990 L676 672 L614 644 L458 644 Z" fill="url(#shirt1)"/>
-  <!-- Lapels -->
   <path d="M398 670 L306 780 L382 878 L352 930 L512 1030 L536 990 Z" fill="url(#lapel1)"/>
   <path d="M674 670 L768 784 L692 882 L722 934 L562 1030 L536 990 Z" fill="#2f2f2f"/>
-  <!-- Neck -->
   <path d="M448 530 C452 605 446 658 430 688 L536 742 L642 688 C624 655 620 605 624 530 Z" fill="#8b8b8b"/>
   <path d="M454 548 C488 600 568 608 622 574 L624 530 L454 530 Z" fill="#5b5b5b" opacity="0.65"/>
-  <!-- Ears -->
   <ellipse cx="386" cy="408" rx="22" ry="44" fill="#9c9c9c"/>
   <ellipse cx="688" cy="408" rx="22" ry="44" fill="#848484"/>
-  <!-- Head & jawline -->
   <path d="M388 330 C388 205 454 152 538 152 C624 152 686 205 686 330 C686 462 632 586 538 594 C446 586 388 462 388 330 Z" fill="url(#skin1)"/>
-  <!-- Subtle cheekbone & brow shadow -->
   <path d="M538 152 C624 152 686 205 686 330 C686 462 632 586 538 594 C575 520 598 432 598 340 C598 242 576 184 538 152 Z" fill="#7c7c7c" opacity="0.32"/>
-  <!-- Architectural hair -->
   <path d="M376 348 C362 246 402 128 536 116 C658 106 718 198 698 344 C686 284 656 238 596 226 C512 208 424 238 376 348 Z" fill="#181818"/>
   <path d="M406 232 C464 176 574 172 646 218 C610 198 518 198 406 232 Z" fill="#464646" opacity="0.6"/>
-  <!-- Minimalist round glasses -->
   <g fill="none" stroke="#181818" stroke-width="9" stroke-linecap="round">
     <circle cx="476" cy="368" r="46"/>
     <circle cx="600" cy="368" r="46"/>
@@ -61,7 +56,6 @@ function buildEditorialPortrait(variant: 'one' | 'two'): string {
     <path d="M392 356 L430 364"/>
     <path d="M646 364 L684 356"/>
   </g>
-  <!-- Facial planes: nose bridge, brows, mouth -->
   <path d="M438 312 Q476 300 508 312" fill="none" stroke="#222" stroke-width="8" stroke-linecap="round"/>
   <path d="M566 312 Q600 300 638 312" fill="none" stroke="#222" stroke-width="8" stroke-linecap="round"/>
   <path d="M538 352 L532 436 L552 442" fill="none" stroke="#5c5c5c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -84,35 +78,24 @@ function buildEditorialPortrait(variant: 'one' | 'two'): string {
       <stop offset="100%" stop-color="#141414"/>
     </linearGradient>
   </defs>
-  <!-- Structured blazer & shoulders -->
   <path d="M74 1336 C92 1068 136 842 276 742 L408 686 L664 686 L804 748 C938 846 984 1074 1000 1336 Z" fill="url(#coat2)"/>
-  <!-- Architectural lapel lines -->
   <path d="M418 686 L342 820 L488 1060 L536 1016 Z" fill="#4f4f4f" opacity="0.72"/>
   <path d="M654 686 L732 820 L584 1060 L536 1016 Z" fill="#2b2b2b" opacity="0.85"/>
-  <!-- High collar / turtleneck -->
   <path d="M446 610 C456 592 616 592 626 610 L656 720 L536 980 L416 720 Z" fill="url(#turtleneck2)"/>
-  <!-- Neck -->
   <path d="M462 520 L460 618 L612 618 L610 520 Z" fill="#9c9c9c"/>
   <path d="M462 530 C504 590 578 588 612 552 L612 520 L462 520 Z" fill="#686868" opacity="0.6"/>
-  <!-- Back hair volume -->
   <path d="M358 360 C346 218 416 128 536 128 C656 128 726 218 714 360 L728 608 C692 642 666 648 632 642 L632 450 L440 450 L440 642 C406 648 380 642 344 608 Z" fill="#171717"/>
-  <!-- Ears -->
   <ellipse cx="394" cy="404" rx="18" ry="38" fill="#a8a8a8"/>
   <ellipse cx="678" cy="404" rx="18" ry="38" fill="#8f8f8f"/>
-  <!-- Face -->
   <path d="M402 332 C402 214 460 162 536 162 C614 162 670 214 670 332 C670 452 620 572 536 580 C452 572 402 452 402 332 Z" fill="url(#skin2)"/>
-  <!-- Cheek light/shadow -->
   <path d="M536 162 C614 162 670 214 670 332 C670 452 620 572 536 580 C574 510 594 424 594 338 C594 244 574 192 536 162 Z" fill="#808080" opacity="0.28"/>
-  <!-- Sleek parted hair foreground -->
   <path d="M388 354 C382 222 442 138 538 138 C638 138 692 222 686 354 C670 278 632 228 564 210 C512 248 432 272 388 354 Z" fill="#202020"/>
   <path d="M428 214 C484 176 566 178 618 216" fill="none" stroke="#525252" stroke-width="10" stroke-linecap="round" opacity="0.55"/>
-  <!-- Angular editorial eyewear -->
   <g fill="none" stroke="#181818" stroke-width="7.5" stroke-linejoin="round">
     <rect x="434" y="330" width="84" height="58" rx="12"/>
     <rect x="554" y="330" width="84" height="58" rx="12"/>
     <path d="M518 352 L554 352"/>
   </g>
-  <!-- Brows, nose, mouth -->
   <path d="M440 310 Q478 298 512 310" fill="none" stroke="#222" stroke-width="6.5" stroke-linecap="round"/>
   <path d="M560 310 Q594 298 632 310" fill="none" stroke="#222" stroke-width="6.5" stroke-linecap="round"/>
   <path d="M536 350 L530 428 L548 434" fill="none" stroke="#626262" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -248,112 +231,561 @@ const FOUNDER_TWO_BOOKS: EliasBook[] = [
   },
 ];
 
-export function FoundersSection() {
-  return (
-    <div id="founders" className="border-t border-[#111111]/[0.08]">
-      {/* Founder One */}
-      <div className="border-b border-[#111111]/[0.08]">
-        <Elias
-          sectionId="founder-one"
-          embedded
-          eyebrowTag="[10 — FOUNDER ONE · CREATIVE & BRAND]"
-          theme={FOUNDER_ONE_THEME}
-          navStatus={{ label: 'Co-Founder 01', detail: 'Brand & Graphic Systems' }}
-          navCta={{ label: 'Collaborate', href: '#contact' }}
-          name={{ first: 'Prajwal', last: 'Khandve' }}
-          intro={{
-            roles: ['Co-Founder', 'Brand Direction', 'Graphic Design'],
-            headline: ['Visual systems built', 'to hold conviction', 'across every surface.'],
-            description:
-              'Leads brand architecture, typographic direction, and editorial print/campaign systems—pairing bold geometry with calm precision.',
-          }}
-          portrait={{
-            src: buildEditorialPortrait('one'),
-            width: 1072,
-            height: 1336,
-            alt: 'Monochrome editorial cut-out portrait of Prajwal Khandve, Co-Founder of Moko Studio',
-          }}
-          books={FOUNDER_ONE_BOOKS}
-          bookCard={{
-            href: '#work',
-            open: 'Open monograph',
-            close: 'Close and advance to next monograph',
-            folio: '01',
-          }}
-          letter={{
-            eyebrow: 'Studio manifesto · Founder 01',
-            greeting: 'To our next partner,',
-            stamp: 'Studio note',
-            postmark: 'Moko',
-            seal: 'P',
-            sealing: 'Sealed for tomorrow',
-            messages: [
-              'We strip away ornament until the brand voice stands clear on its own.',
-              'Every grid, typeface, and mark should feel deliberate decades from now.',
-              'Two partners stay hands-on from the first sketch to the final press proof.',
-              'Good design makes complex ideas legible in a single glance.',
-            ],
-            counter: 'Note',
-          }}
-          socialLinks={[
-            { label: 'Selected Work', href: '#work' },
-            { label: 'Disciplines', href: '#services' },
-            { label: 'Start a Project', href: '#contact' },
-          ]}
-        />
-      </div>
+type FounderKey = 'one' | 'two';
 
-      {/* Founder Two */}
-      <div>
-        <Elias
-          sectionId="founder-two"
-          embedded
-          eyebrowTag="[11 — FOUNDER TWO · WEB, UI/UX & MOTION]"
-          theme={FOUNDER_TWO_THEME}
-          navStatus={{ label: 'Co-Founder 02', detail: 'Web Engineering & Motion' }}
-          navCta={{ label: 'Collaborate', href: '#contact' }}
-          name={{ first: 'Sarthak', last: 'Salvi' }}
-          intro={{
-            roles: ['Co-Founder', 'Web Engineering', 'UI/UX & Video'],
-            headline: ['Interactive code and', 'kinetic pacing that', 'bring brands alive.'],
-            description:
-              'Leads front-end architecture, tactile interface systems, and editorial video editing—turning clear visual direction into responsive craft.',
-          }}
-          portrait={{
-            src: buildEditorialPortrait('two'),
-            width: 1072,
-            height: 1336,
-            alt: 'Monochrome editorial cut-out portrait of Sarthak Salvi, Co-Founder of Moko Studio',
-          }}
-          books={FOUNDER_TWO_BOOKS}
-          bookCard={{
-            href: '#work',
-            open: 'Open monograph',
-            close: 'Close and advance to next monograph',
-            folio: '02',
-          }}
-          letter={{
-            eyebrow: 'Studio manifesto · Founder 02',
-            greeting: 'To our next partner,',
-            stamp: 'Studio note',
-            postmark: 'Moko',
-            seal: 'S',
-            sealing: 'Sealed for tomorrow',
-            messages: [
-              'Motion should clarify intent and rhythm—never slow down the visitor.',
-              'We prototype early in real browsers so interaction and copy grow together.',
-              'Accessible structure and crisp performance are part of visual quality.',
-              'When film pacing meets clean engineering, digital work becomes memorable.',
-            ],
-            counter: 'Note',
-          }}
-          socialLinks={[
-            { label: 'Capabilities', href: '#capabilities' },
-            { label: 'Process', href: '#process' },
-            { label: 'Start a Project', href: '#contact' },
-          ]}
-        />
-      </div>
-    </div>
+const MARQUEE_PHRASES = Array.from({ length: 4 });
+
+export function FoundersSection() {
+  const [activeFounder, setActiveFounder] = useState<FounderKey | null>(null);
+
+  const sectionRef = useRef<HTMLElement>(null);
+  const f1WrapRef = useRef<HTMLDivElement>(null);
+  const marqueeWrapRef = useRef<HTMLDivElement>(null);
+  const marqueeTrackRef = useRef<HTMLDivElement>(null);
+  const f2WrapRef = useRef<HTMLDivElement>(null);
+  const f1ButtonRef = useRef<HTMLButtonElement>(null);
+  const f2ButtonRef = useRef<HTMLButtonElement>(null);
+  const lastTriggerRef = useRef<FounderKey | null>(null);
+
+  const openFounderProfile = (founder: FounderKey) => {
+    lastTriggerRef.current = founder;
+    setActiveFounder(founder);
+  };
+
+  const closeFounderProfile = useCallback(() => {
+    const trigger = lastTriggerRef.current;
+    setActiveFounder(null);
+    window.requestAnimationFrame(() => {
+      if (trigger === 'one') f1ButtonRef.current?.focus();
+      if (trigger === 'two') f2ButtonRef.current?.focus();
+    });
+  }, []);
+
+  // Diagonal entrance reveal & scroll-scrubbed horizontal marquee
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+
+    const mm = gsap.matchMedia();
+
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: section,
+            start: 'top 78%',
+            once: true,
+          },
+        });
+
+        tl.fromTo(
+          f1WrapRef.current,
+          { x: -36, y: 20, opacity: 0 },
+          { x: 0, y: 0, opacity: 1, duration: 0.85, ease: 'power3.out' }
+        )
+          .fromTo(
+            marqueeWrapRef.current,
+            { opacity: 0 },
+            { opacity: 1, duration: 0.75, ease: 'power2.out' },
+            '-=0.55'
+          )
+          .fromTo(
+            f2WrapRef.current,
+            { x: 36, y: 20, opacity: 0 },
+            { x: 0, y: 0, opacity: 1, duration: 0.85, ease: 'power3.out' },
+            '-=0.58'
+          );
+      }, section);
+
+      return () => ctx.revert();
+    });
+
+    // Desktop scroll-scrubbed marquee & subtle diagonal drift
+    mm.add('(min-width: 768px) and (prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        gsap.fromTo(
+          marqueeTrackRef.current,
+          { xPercent: -4 },
+          {
+            xPercent: -42,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: section,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.6,
+            },
+          }
+        );
+
+        gsap.fromTo(
+          f1WrapRef.current,
+          { x: -16 },
+          {
+            x: 16,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: section,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.75,
+            },
+          }
+        );
+
+        gsap.fromTo(
+          f2WrapRef.current,
+          { x: 16 },
+          {
+            x: -16,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: section,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.75,
+            },
+          }
+        );
+      }, section);
+
+      return () => ctx.revert();
+    });
+
+    // Mobile scroll-scrubbed marquee (shorter travel distance, zero horizontal overflow)
+    mm.add('(max-width: 767px) and (prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        gsap.fromTo(
+          marqueeTrackRef.current,
+          { xPercent: -6 },
+          {
+            xPercent: -24,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: section,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.55,
+            },
+          }
+        );
+      }, section);
+
+      return () => ctx.revert();
+    });
+
+    return () => mm.revert();
+  }, []);
+
+  // Lock body scroll & handle Escape while an existing founder profile window is open
+  useEffect(() => {
+    if (!activeFounder) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      // Let an expanded hardcover book inside Elias handle Escape first
+      const openBook = document.querySelector('.ea-book-frame[aria-expanded="true"]');
+      if (openBook) return;
+      closeFounderProfile();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [activeFounder, closeFounderProfile]);
+
+  // Close the profile window smoothly if a visitor clicks an internal section link inside Elias
+  const handleModalAnchorClick = (e: MouseEvent<HTMLDivElement>) => {
+    const anchor = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="#"]');
+    if (!anchor) return;
+    const href = anchor.getAttribute('href');
+    if (!href || href === '#') return;
+
+    e.preventDefault();
+    setActiveFounder(null);
+
+    window.setTimeout(() => {
+      const target = document.getElementById(href.slice(1));
+      if (target) {
+        const top = target.getBoundingClientRect().top + window.scrollY - 80;
+        window.scrollTo({
+          top: Math.max(0, top),
+          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        });
+      }
+    }, 60);
+  };
+
+  const renderMarqueeUnit = (keyPrefix: string) =>
+    MARQUEE_PHRASES.map((_, idx) => (
+      <span
+        key={`${keyPrefix}-${idx}`}
+        className={`inline-flex items-center gap-4 sm:gap-6 pr-4 sm:pr-6 shrink-0 ${
+          idx > 0 ? 'motion-reduce:hidden' : 'motion-reduce:pr-0'
+        }`}
+      >
+        <span className="font-title font-semibold text-[#111111]/85">
+          MOKO STUDIO
+        </span>
+        <span aria-hidden="true" className="text-[#E11D48]/80 font-light">
+          —
+        </span>
+        <span className="font-mono font-normal text-[#111111]/60">
+          TWO MINDS, ONE VISION
+        </span>
+        <span aria-hidden="true" className="text-[#0F766E]/80 font-light">
+          —
+        </span>
+        <span className="font-mono font-normal text-[#111111]/60">
+          CREATIVE COLLABORATION
+        </span>
+        <span
+          aria-hidden="true"
+          className="text-[#111111]/25 font-light motion-reduce:hidden"
+        >
+          —
+        </span>
+      </span>
+    ));
+
+  return (
+    <>
+      <section
+        ref={sectionRef}
+        id="founders"
+        aria-label="Moko Studio Founders"
+        className="relative overflow-hidden bg-[#FAFAF9] text-[#111111] border-t border-[#111111]/[0.08]"
+      >
+        {/* Faint architectural diagonal hairline connecting upper-left to lower-right */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1440 680"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 w-full h-full opacity-[0.08]"
+        >
+          <line
+            x1="80"
+            y1="90"
+            x2="1360"
+            y2="590"
+            stroke="#111111"
+            strokeWidth="1"
+            strokeDasharray="4 6"
+          />
+        </svg>
+
+        <div className="relative max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl py-20 md:py-28 lg:py-32 min-h-[56svh] md:min-h-[68svh] flex flex-col justify-between gap-8 md:gap-10">
+          {/* Top editorial index bar */}
+          <div className="flex items-center justify-between gap-4">
+            <span className="font-mono text-mono-sm text-[#0F766E] uppercase">
+              [10 — THE FOUNDERS]
+            </span>
+            <FloatingStudioMarker
+              label="Two Minds · One Practice"
+              coordinate="01 — 02"
+              variant="crosshair"
+              className="hidden sm:inline-flex"
+            />
+          </div>
+
+          {/* Diagonal Typography Composition: FOUNDER 01 (upper-left) — [Scroll-Scrubbed Marquee] — FOUNDER 02 (lower-right) */}
+          <div className="flex-1 flex flex-col justify-center gap-7 sm:gap-9 md:gap-10 py-4 md:py-6">
+            {/* Upper-Left: FOUNDER 01 */}
+            <div ref={f1WrapRef} className="self-start max-w-full will-change-transform">
+              <Magnetic strength={0.12}>
+                <button
+                  ref={f1ButtonRef}
+                  type="button"
+                  onClick={() => openFounderProfile('one')}
+                  data-studio-cursor="Open profile"
+                  aria-label="Open Founder 01 profile"
+                  className="group relative flex flex-col items-start text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-[#E11D48]"
+                >
+                  <span className="font-mono text-mono-sm text-[#737373] uppercase tracking-[0.14em] mb-1.5 transition-colors duration-300 group-hover:text-[#E11D48]">
+                    Open profile · 01
+                  </span>
+
+                  <span className="inline-flex items-baseline gap-3 sm:gap-5 font-display text-[clamp(2.35rem,9.2vw,6.25rem)] font-bold leading-[0.9] tracking-[-0.04em] text-[#111111] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-2">
+                    <span>FOUNDER</span>
+                    <span
+                      style={{ fontFamily: 'var(--font-editorial-serif)' }}
+                      className="italic font-semibold text-[#E11D48] text-[1.06em]"
+                    >
+                      01
+                    </span>
+                    <ArrowUpRight
+                      className="w-[0.42em] h-[0.42em] self-center text-[#111111]/40 transition-all duration-300 group-hover:text-[#E11D48] group-hover:translate-x-1.5 group-hover:-translate-y-1.5"
+                      aria-hidden="true"
+                    />
+                  </span>
+
+                  {/* Animated editorial underline */}
+                  <span
+                    aria-hidden="true"
+                    className="mt-2.5 block h-[2px] w-full bg-[#E11D48] origin-left scale-x-0 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-x-100"
+                  />
+                </button>
+              </Magnetic>
+            </div>
+
+            {/* Center: Scroll-Scrubbed Editorial Marquee Divider */}
+            <div
+              ref={marqueeWrapRef}
+              aria-hidden="true"
+              className="relative left-1/2 -translate-x-1/2 w-screen overflow-hidden py-3 sm:py-4 select-none pointer-events-none"
+              style={{
+                maskImage:
+                  'linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%)',
+                WebkitMaskImage:
+                  'linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%)',
+              }}
+            >
+              {/* Whisper-thin hairline top & bottom guides */}
+              <div className="border-y border-[#111111]/[0.08] py-3 sm:py-3.5">
+                <div
+                  ref={marqueeTrackRef}
+                  className="flex w-max items-center whitespace-nowrap text-[11px] sm:text-xs md:text-[13px] tracking-[0.22em] sm:tracking-[0.26em] uppercase leading-none will-change-transform motion-reduce:w-full motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:px-6 motion-reduce:whitespace-normal motion-reduce:text-center"
+                >
+                  <div className="flex shrink-0 items-center motion-reduce:flex-wrap motion-reduce:justify-center">
+                    {renderMarqueeUnit('a')}
+                  </div>
+                  <div className="flex shrink-0 items-center motion-reduce:hidden">
+                    {renderMarqueeUnit('b')}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Lower-Right: FOUNDER 02 */}
+            <div ref={f2WrapRef} className="self-end max-w-full text-right will-change-transform">
+              <Magnetic strength={0.12}>
+                <button
+                  ref={f2ButtonRef}
+                  type="button"
+                  onClick={() => openFounderProfile('two')}
+                  data-studio-cursor="Open profile"
+                  aria-label="Open Founder 02 profile"
+                  className="group relative flex flex-col items-end text-right cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-[#0F766E]"
+                >
+                  <span className="font-mono text-mono-sm text-[#737373] uppercase tracking-[0.14em] mb-1.5 transition-colors duration-300 group-hover:text-[#0F766E]">
+                    02 · Open profile
+                  </span>
+
+                  <span className="inline-flex items-baseline gap-3 sm:gap-5 font-display text-[clamp(2.35rem,9.2vw,6.25rem)] font-bold leading-[0.9] tracking-[-0.04em] text-[#111111] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-x-2">
+                    <ArrowUpRight
+                      className="w-[0.42em] h-[0.42em] self-center text-[#111111]/40 transition-all duration-300 group-hover:text-[#0F766E] group-hover:translate-x-1.5 group-hover:-translate-y-1.5"
+                      aria-hidden="true"
+                    />
+                    <span>FOUNDER</span>
+                    <span
+                      style={{ fontFamily: 'var(--font-editorial-serif)' }}
+                      className="italic font-semibold text-[#0F766E] text-[1.06em]"
+                    >
+                      02
+                    </span>
+                  </span>
+
+                  {/* Animated editorial underline */}
+                  <span
+                    aria-hidden="true"
+                    className="mt-2.5 block h-[2px] w-full bg-[#0F766E] origin-right scale-x-0 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-x-100"
+                  />
+                </button>
+              </Magnetic>
+            </div>
+          </div>
+
+          {/* Quiet footer cue */}
+          <div className="flex items-center justify-between gap-4 pt-4 border-t border-[#111111]/[0.07]">
+            <span className="font-mono text-mono-sm text-[#737373] uppercase">
+              Select either signature to inspect profile
+            </span>
+            <span className="font-mono text-mono-sm text-[#111111]/55 uppercase tabular-nums hidden sm:inline">
+              01 — 02
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Existing Founder Profile Window / Modal (reusing Elias component & existing content verbatim) */}
+      {activeFounder && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={
+            activeFounder === 'one'
+              ? 'Founder 01 Profile — Prajwal Khandve'
+              : 'Founder 02 Profile — Sarthak Salvi'
+          }
+          className="fixed inset-0 z-50 overflow-y-auto bg-[#111111]/75 backdrop-blur-md"
+          onClick={handleModalAnchorClick}
+        >
+          {/* Sticky top bar to close or switch cleanly above Elias InkCursor (z-[60]) */}
+          <div className="sticky top-0 z-[70] flex items-center justify-between gap-4 px-4 sm:px-8 py-3 bg-[#FAFAF9]/92 backdrop-blur-xl border-b border-[#111111]/[0.08]">
+            <div className="flex items-center gap-3">
+              <span className="font-mono text-mono-sm uppercase tracking-wider text-[#111111]">
+                {activeFounder === 'one' ? 'Founder 01' : 'Founder 02'}
+              </span>
+              <span aria-hidden="true" className="text-[#737373]">
+                /
+              </span>
+              <span
+                className={`font-mono text-mono-sm uppercase ${
+                  activeFounder === 'one' ? 'text-[#E11D48]' : 'text-[#0F766E]'
+                }`}
+              >
+                {activeFounder === 'one' ? 'Prajwal Khandve' : 'Sarthak Salvi'}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveFounder(activeFounder === 'one' ? 'two' : 'one')
+                }
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#111111]/12 bg-white px-4 py-2 font-mono text-[11px] uppercase tracking-wider text-[#111111] hover:bg-[#EFEFED] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111]"
+              >
+                <span>
+                  View {activeFounder === 'one' ? 'Founder 02' : 'Founder 01'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={closeFounderProfile}
+                aria-label="Close founder profile"
+                className="inline-flex items-center gap-2 rounded-full bg-[#111111] text-[#FAFAF9] px-4 py-2 font-mono text-[11px] uppercase tracking-wider hover:bg-[#E11D48] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111]"
+              >
+                <span>Close</span>
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          {/* Existing Elias Profile Instances */}
+          {activeFounder === 'one' ? (
+            <Elias
+              key="founder-one"
+              sectionId="founder-one"
+              embedded
+              eyebrowTag="[10 — FOUNDER ONE · CREATIVE & BRAND]"
+              theme={FOUNDER_ONE_THEME}
+              navStatus={{
+                label: 'Co-Founder 01',
+                detail: 'Brand & Graphic Systems',
+              }}
+              navCta={{ label: 'Collaborate', href: '#contact' }}
+              name={{ first: 'Prajwal', last: 'Khandve' }}
+              intro={{
+                roles: ['Co-Founder', 'Brand Direction', 'Graphic Design'],
+                headline: [
+                  'Visual systems built',
+                  'to hold conviction',
+                  'across every surface.',
+                ],
+                description:
+                  'Leads brand architecture, typographic direction, and editorial print/campaign systems—pairing bold geometry with calm precision.',
+              }}
+              portrait={{
+                src: buildEditorialPortrait('one'),
+                width: 1072,
+                height: 1336,
+                alt: 'Monochrome editorial cut-out portrait of Prajwal Khandve, Co-Founder of Moko Studio',
+              }}
+              books={FOUNDER_ONE_BOOKS}
+              bookCard={{
+                href: '#work',
+                open: 'Open monograph',
+                close: 'Close and advance to next monograph',
+                folio: '01',
+              }}
+              letter={{
+                eyebrow: 'Studio manifesto · Founder 01',
+                greeting: 'To our next partner,',
+                stamp: 'Studio note',
+                postmark: 'Moko',
+                seal: 'P',
+                sealing: 'Sealed for tomorrow',
+                messages: [
+                  'We strip away ornament until the brand voice stands clear on its own.',
+                  'Every grid, typeface, and mark should feel deliberate decades from now.',
+                  'Two partners stay hands-on from the first sketch to the final press proof.',
+                  'Good design makes complex ideas legible in a single glance.',
+                ],
+                counter: 'Note',
+              }}
+              socialLinks={[
+                { label: 'Selected Work', href: '#work' },
+                { label: 'Disciplines', href: '#services' },
+                { label: 'Start a Project', href: '#contact' },
+              ]}
+            />
+          ) : (
+            <Elias
+              key="founder-two"
+              sectionId="founder-two"
+              embedded
+              eyebrowTag="[11 — FOUNDER TWO · WEB, UI/UX & MOTION]"
+              theme={FOUNDER_TWO_THEME}
+              navStatus={{
+                label: 'Co-Founder 02',
+                detail: 'Web Engineering & Motion',
+              }}
+              navCta={{ label: 'Collaborate', href: '#contact' }}
+              name={{ first: 'Sarthak', last: 'Salvi' }}
+              intro={{
+                roles: ['Co-Founder', 'Web Engineering', 'UI/UX & Video'],
+                headline: [
+                  'Interactive code and',
+                  'kinetic pacing that',
+                  'bring brands alive.',
+                ],
+                description:
+                  'Leads front-end architecture, tactile interface systems, and editorial video editing—turning clear visual direction into responsive craft.',
+              }}
+              portrait={{
+                src: buildEditorialPortrait('two'),
+                width: 1072,
+                height: 1336,
+                alt: 'Monochrome editorial cut-out portrait of Sarthak Salvi, Co-Founder of Moko Studio',
+              }}
+              books={FOUNDER_TWO_BOOKS}
+              bookCard={{
+                href: '#work',
+                open: 'Open monograph',
+                close: 'Close and advance to next monograph',
+                folio: '02',
+              }}
+              letter={{
+                eyebrow: 'Studio manifesto · Founder 02',
+                greeting: 'To our next partner,',
+                stamp: 'Studio note',
+                postmark: 'Moko',
+                seal: 'S',
+                sealing: 'Sealed for tomorrow',
+                messages: [
+                  'Motion should clarify intent and rhythm—never slow down the visitor.',
+                  'We prototype early in real browsers so interaction and copy grow together.',
+                  'Accessible structure and crisp performance are part of visual quality.',
+                  'When film pacing meets clean engineering, digital work becomes memorable.',
+                ],
+                counter: 'Note',
+              }}
+              socialLinks={[
+                { label: 'Capabilities', href: '#capabilities' },
+                { label: 'Process', href: '#process' },
+                { label: 'Start a Project', href: '#contact' },
+              ]}
+            />
+          )}
+        </div>
+      )}
+    </>
   );
 }
