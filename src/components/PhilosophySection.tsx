@@ -1,0 +1,253 @@
+import { useEffect, useRef } from 'react';
+import { gsap } from '../lib/gsap';
+import { FloatingStudioMarker } from './StudioMotionPrimitives';
+
+const PHILOSOPHY_PILLARS = [
+  {
+    index: '01',
+    heading: 'Beyond deliverables',
+    copy: 'We do not ship disconnected templates. We architect cohesive visual and technical ecosystems where typography, rhythm, and code reinforce one another.',
+  },
+  {
+    index: '02',
+    heading: 'Built for conviction',
+    copy: 'Surface ornament ages quickly. Clarity, deliberate contrast, and calm pacing stay memorable long after visual trends rotate.',
+  },
+  {
+    index: '03',
+    heading: 'Direct partnership',
+    copy: 'Every decision passes straight between founders and partners—keeping creative intent sharp from first conversation through release.',
+  },
+];
+
+export function PhilosophySection() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const bgWordRef = useRef<HTMLDivElement>(null);
+  const topBarRef = useRef<HTMLDivElement>(null);
+  const headlineRef = useRef<HTMLHeadingElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const ruleRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+
+    const mm = gsap.matchMedia();
+
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        gsap.fromTo(
+          bgWordRef.current,
+          { xPercent: 8 },
+          {
+            xPercent: -10,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: section,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.7,
+            },
+          }
+        );
+
+        gsap.fromTo(
+          topBarRef.current,
+          { opacity: 0, y: 18 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.65,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: topBarRef.current,
+              start: 'top 86%',
+              once: true,
+            },
+          }
+        );
+
+        gsap.fromTo(
+          headlineRef.current,
+          { opacity: 0.25, y: 30, scale: 0.96 },
+          {
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: headlineRef.current,
+              start: 'top 88%',
+              end: 'top 46%',
+              scrub: 0.55,
+            },
+          }
+        );
+
+        gsap.fromTo(
+          cardRef.current,
+          { opacity: 0, x: 28 },
+          {
+            opacity: 1,
+            x: 0,
+            duration: 0.75,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: cardRef.current,
+              start: 'top 84%',
+              once: true,
+            },
+          }
+        );
+
+        gsap.fromTo(
+          ruleRef.current,
+          { scaleX: 0 },
+          {
+            scaleX: 1,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: ruleRef.current,
+              start: 'top 88%',
+              end: 'top 62%',
+              scrub: 0.45,
+            },
+          }
+        );
+
+        const pillars = section.querySelectorAll<HTMLElement>('[data-pillar-card]');
+        gsap.fromTo(
+          pillars,
+          { opacity: 0, y: 38 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.7,
+            stagger: 0.12,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: pillars[0],
+              start: 'top 85%',
+              once: true,
+            },
+          }
+        );
+      }, section);
+
+      return () => ctx.revert();
+    });
+
+    return () => mm.revert();
+  }, []);
+
+  return (
+    <section
+      ref={sectionRef}
+      id="philosophy"
+      className="relative overflow-hidden bg-[#111111] text-[#FAFAF9] py-section-gap-lg border-b border-white/10"
+    >
+      {/* Subtle Studio Ambient Lighting */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-28 right-0 w-[460px] h-[460px] rounded-full bg-[#E11D48]/[0.1] blur-[130px]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-32 -left-24 w-[420px] h-[420px] rounded-full bg-[#0F766E]/[0.11] blur-[130px]"
+      />
+
+      {/* Oversized scroll-scrubbed background display word */}
+      <div
+        ref={bgWordRef}
+        aria-hidden="true"
+        className="pointer-events-none select-none absolute top-16 left-0 font-display text-[clamp(5.5rem,17vw,15rem)] font-bold leading-none tracking-[-0.04em] text-white/[0.03] whitespace-nowrap will-change-transform"
+      >
+        CONVICTION · CLARITY
+      </div>
+
+      <div className="relative max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl flex flex-col gap-unit-2xl">
+        <div
+          ref={topBarRef}
+          className="flex flex-wrap items-center justify-between gap-unit-md border-b border-white/12 pb-unit-md"
+        >
+          <span className="font-mono text-mono-sm text-[#FB7185] uppercase">
+            [03 — OUR PHILOSOPHY]
+          </span>
+          <div className="flex items-center gap-6">
+            <FloatingStudioMarker
+              label="Design · Development"
+              tone="dark"
+              variant="crosshair"
+              className="hidden sm:inline-flex"
+            />
+            <span className="font-mono text-mono-sm text-[#A3A3A3] uppercase">
+              MORE THAN DELIVERABLES
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-12 gap-unit-xl items-end">
+          <div className="col-span-12 lg:col-span-8">
+            <h2
+              ref={headlineRef}
+              className="font-display text-display-lg-mobile md:text-display-lg text-[#FAFAF9] tracking-tight text-balance origin-left will-change-transform"
+            >
+              Good work lives where{' '}
+              <span
+                style={{ fontFamily: 'var(--font-editorial-serif)' }}
+                className="italic font-semibold text-[#FB7185] text-[1.06em]"
+              >
+                thoughtful design
+              </span>
+              , crisp technology &amp; relentless craft meet.
+            </h2>
+          </div>
+
+          <div
+            ref={cardRef}
+            className="col-span-12 lg:col-span-4 rounded-[22px] border border-white/12 bg-white/[0.04] backdrop-blur-sm p-6 sm:p-7 flex flex-col gap-3"
+          >
+            <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#5EEAD4]">
+              Studio Conviction
+            </span>
+            <p className="font-body text-body-md text-[#D4D4D0] text-pretty">
+              We reject surface ornament. Every surface earns its place through clarity, human pacing, and quiet technical precision.
+            </p>
+          </div>
+        </div>
+
+        <div>
+          <div
+            ref={ruleRef}
+            className="h-px w-full bg-white/15 origin-left mb-6 will-change-transform"
+          />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {PHILOSOPHY_PILLARS.map((pillar) => (
+              <div
+                key={pillar.index}
+                data-pillar-card
+                className="group rounded-[20px] p-6 bg-white/[0.025] hover:bg-white/[0.055] border border-white/[0.07] hover:border-white/15 transition-all duration-200 flex flex-col gap-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs text-[#FB7185] tabular-nums">
+                    {pillar.index}
+                  </span>
+                  <span
+                    className="w-1.5 h-1.5 rounded-full bg-[#0F766E] group-hover:bg-[#E11D48] transition-colors"
+                    aria-hidden="true"
+                  />
+                </div>
+                <h3 className="font-headline text-title-lg text-[#FAFAF9] transition-transform duration-200 group-hover:translate-x-0.5">
+                  {pillar.heading}
+                </h3>
+                <p className="font-body text-body-md text-[#A3A3A3] text-pretty">
+                  {pillar.copy}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

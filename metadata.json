@@ -1,0 +1,8 @@
+{
+  "name": "Moko Studio",
+  "description": "Independent creative collaboration shaping web experiences, brand identities, graphic design, and motion systems.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

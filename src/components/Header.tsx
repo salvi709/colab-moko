@@ -1,0 +1,272 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, Menu, X } from 'lucide-react';
+import {
+  BottomNavBar,
+  DEFAULT_NAV_ITEMS,
+  type NavBarItem,
+} from './ui/bottom-nav-bar';
+import { Magnetic } from './Magnetic';
+
+interface HeaderProps {
+  onStartProject: () => void;
+}
+
+const SECTION_TRACKING: Array<{ elementId: string; navHref: string }> = [
+  { elementId: 'opening', navHref: '#top' },
+  { elementId: 'hero', navHref: '#top' },
+  { elementId: 'studio', navHref: '#top' },
+  { elementId: 'work', navHref: '#work' },
+  { elementId: 'philosophy', navHref: '#philosophy' },
+  { elementId: 'approach', navHref: '#philosophy' },
+  { elementId: 'services', navHref: '#philosophy' },
+  { elementId: 'capabilities', navHref: '#capabilities' },
+  { elementId: 'process', navHref: '#process' },
+  { elementId: 'beyond', navHref: '#process' },
+  { elementId: 'collaboration', navHref: '#process' },
+  { elementId: 'contact', navHref: '#contact' },
+  { elementId: 'founders', navHref: '#founders' },
+];
+
+const HEADER_HEIGHT_OFFSET = 80;
+
+export function Header({ onStartProject }: HeaderProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeHref, setActiveHref] = useState<string>('#top');
+  const [isOverOpening, setIsOverOpening] = useState<boolean>(true);
+
+  const visibleSectionsRef = useRef<Set<string>>(new Set());
+  const lockUntilRef = useRef<number>(0);
+
+  useEffect(() => {
+    const openingEl = document.getElementById('opening');
+    if (!openingEl) {
+      setIsOverOpening(false);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsOverOpening(entry.isIntersecting && entry.intersectionRatio > 0.12);
+      },
+      {
+        threshold: [0, 0.12, 0.25],
+      }
+    );
+
+    observer.observe(openingEl);
+    return () => observer.disconnect();
+  }, []);
+
+  const resolveActiveSection = useCallback(() => {
+    if (performance.now() < lockUntilRef.current) return;
+
+    if (window.scrollY < 48) {
+      setActiveHref('#top');
+      return;
+    }
+
+    const doc = document.documentElement;
+    if (window.innerHeight + window.scrollY >= doc.scrollHeight - 40) {
+      setActiveHref('#founders');
+      return;
+    }
+
+    const visible = visibleSectionsRef.current;
+    for (let i = SECTION_TRACKING.length - 1; i >= 0; i--) {
+      const entry = SECTION_TRACKING[i];
+      if (visible.has(entry.elementId)) {
+        setActiveHref(entry.navHref);
+        return;
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const elements = SECTION_TRACKING.map(({ elementId }) => ({
+      elementId,
+      el: document.getElementById(elementId),
+    })).filter((item): item is { elementId: string; el: HTMLElement } => item.el !== null);
+
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            visibleSectionsRef.current.add(entry.target.id);
+          } else {
+            visibleSectionsRef.current.delete(entry.target.id);
+          }
+        }
+        resolveActiveSection();
+      },
+      {
+        rootMargin: '-30% 0px -58% 0px',
+        threshold: 0,
+      }
+    );
+
+    for (const { el } of elements) {
+      observer.observe(el);
+    }
+
+    let rafId = 0;
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        resolveActiveSection();
+      });
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    resolveActiveSection();
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [resolveActiveSection]);
+
+  const navigateToSection = useCallback((href: string) => {
+    setMobileMenuOpen(false);
+    setActiveHref(href);
+
+    const prefersReducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches;
+    const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
+
+    lockUntilRef.current = performance.now() + (prefersReducedMotion ? 50 : 750);
+
+    if (href === '#top') {
+      window.scrollTo({ top: 0, behavior });
+      return;
+    }
+
+    const target = document.getElementById(href.slice(1));
+    if (target) {
+      const top =
+        target.getBoundingClientRect().top + window.scrollY - HEADER_HEIGHT_OFFSET;
+      window.scrollTo({ top: Math.max(0, top), behavior });
+    }
+  }, []);
+
+  const handleSelectNavItem = useCallback(
+    (item: NavBarItem) => {
+      navigateToSection(item.href);
+    },
+    [navigateToSection]
+  );
+
+  return (
+    <header
+      className={`fixed top-0 inset-x-0 z-40 transition-colors duration-300 ${
+        isOverOpening && !mobileMenuOpen
+          ? 'bg-gradient-to-b from-black/60 via-black/25 to-transparent border-b border-white/[0.08]'
+          : 'bg-[#FAFAF9]/90 backdrop-blur-xl border-b border-[#111111]/[0.07]'
+      }`}
+    >
+      <div className="max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl h-20 flex md:grid md:grid-cols-[1fr_auto_1fr] items-center justify-between gap-unit-md">
+        {/* Left: Studio Wordmark */}
+        <div className="flex items-center justify-self-start">
+          <a
+            href="#top"
+            onClick={(e) => {
+              e.preventDefault();
+              navigateToSection('#top');
+            }}
+            className={`font-display text-xl font-bold tracking-tight whitespace-nowrap shrink-0 transition-colors duration-200 hover:text-[#E11D48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 ${
+              isOverOpening && !mobileMenuOpen
+                ? 'text-[#FAFAF9] focus-visible:outline-[#FAFAF9]'
+                : 'text-[#111111] focus-visible:outline-[#111111]'
+            }`}
+          >
+            Moko Studio
+          </a>
+        </div>
+
+        {/* Upper Center: Active Section Pill Navigation */}
+        <div className="hidden md:flex items-center justify-center justify-self-center">
+          <BottomNavBar
+            items={DEFAULT_NAV_ITEMS}
+            activeHref={activeHref}
+            onSelect={handleSelectNavItem}
+          />
+        </div>
+
+        {/* Right: Primary CTA & Mobile Menu Toggle */}
+        <div className="flex items-center justify-end justify-self-end gap-unit-sm">
+          <Magnetic strength={0.22}>
+            <button
+              type="button"
+              onClick={onStartProject}
+              className={`group inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full whitespace-nowrap shrink-0 transition-all duration-200 hover:bg-[#E11D48] hover:text-white hover:-translate-y-0.5 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                isOverOpening && !mobileMenuOpen
+                  ? 'bg-[#FAFAF9] text-[#111111] shadow-[0_12px_26px_-12px_rgba(0,0,0,0.65)] focus-visible:outline-[#FAFAF9]'
+                  : 'bg-[#111111] text-white shadow-[0_12px_26px_-12px_rgba(17,17,17,0.45)] focus-visible:outline-[#111111]'
+              }`}
+            >
+              <span className="font-label text-label-lg">Start a project</span>
+              <ArrowUpRight
+                className={`w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-white ${
+                  isOverOpening && !mobileMenuOpen ? 'text-[#E11D48]' : 'text-white/80'
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+          </Magnetic>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className={`md:hidden inline-flex items-center justify-center w-11 h-11 border rounded-xl shadow-xs transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 ${
+              isOverOpening && !mobileMenuOpen
+                ? 'border-white/20 bg-black/50 text-[#FAFAF9] hover:bg-black/75 focus-visible:outline-[#FAFAF9]'
+                : 'border-[#111111]/12 bg-white text-[#111111] hover:bg-[#F4F4F1] focus-visible:outline-[#111111]'
+            }`}
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+      </div>
+
+      {mobileMenuOpen && (
+        <nav
+          aria-label="Mobile Navigation"
+          className="md:hidden border-t border-[#111111]/[0.07] bg-[#FAFAF9]/98 backdrop-blur-lg px-unit-lg py-unit-md flex flex-col gap-1.5"
+        >
+          {DEFAULT_NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeHref === item.href;
+            return (
+              <button
+                key={item.href}
+                type="button"
+                onClick={() => navigateToSection(item.href)}
+                aria-current={isActive ? 'location' : undefined}
+                className={`flex items-center gap-3 px-4 py-2.5 rounded-2xl text-left transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-[#111111] text-white'
+                    : 'text-[#111111] hover:bg-[#EFEFED]'
+                }`}
+              >
+                <Icon
+                  size={17}
+                  className={isActive ? 'text-[#FB7185]' : 'text-[#737373]'}
+                  aria-hidden="true"
+                />
+                <span className="font-label text-label-lg uppercase tracking-wider">
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
+    </header>
+  );
+}
