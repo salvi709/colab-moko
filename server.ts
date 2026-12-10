@@ -9,6 +9,14 @@ import {
   buildStudioSystemPrompt,
   MOKO_OUT_OF_SCOPE_REPLY,
 } from './src/data/studioKnowledge.ts';
+import {
+  evaluateInquiryWithGemini,
+  InquiryValidatorServiceError,
+  sanitizeField,
+  sanitizeMultilineField,
+  validateInquiryFormFields,
+} from './server/inquiryValidator.ts';
+import { saveValidatedInquiry } from './server/inquiryStorage.ts';
 
 interface ClientChatMessage {
   role: 'user' | 'assistant';
@@ -149,7 +157,144 @@ async function startServer() {
     res.json({
       ok: true,
       aiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      sheetsConfigured: Boolean(process.env.GOOGLE_SHEETS_WEBHOOK_URL?.trim()),
     });
+  });
+
+  app.post('/api/inquiries/validate', async (req: Request, res: Response) => {
+    const clientIp = getClientIp(req);
+    const rate = checkRateLimit(`validate:${clientIp}`);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: 'You are submitting checks too quickly. Please wait a moment and try again.',
+        retryable: true,
+      });
+      return;
+    }
+
+    const body = req.body as { inquiryType?: unknown; message?: unknown } | null;
+    if (!body || typeof body !== 'object') {
+      res.status(400).json({
+        error: 'Please provide an inquiry message to validate.',
+        retryable: false,
+      });
+      return;
+    }
+
+    const inquiryType = sanitizeField(body.inquiryType, 80);
+    const message = sanitizeMultilineField(body.message, 2500);
+    if (!message) {
+      res.status(400).json({
+        error: 'Please enter a brief description of what you are looking to create.',
+        retryable: false,
+      });
+      return;
+    }
+
+    try {
+      const validation = await evaluateInquiryWithGemini({ inquiryType, message });
+      res.json({ ok: true, validation });
+    } catch (err) {
+      if (err instanceof InquiryValidatorServiceError) {
+        res.status(err.statusCode).json({
+          error: err.message,
+          retryable: err.retryable,
+        });
+        return;
+      }
+
+      console.error('[api/inquiries/validate] Unexpected validation error');
+      res.status(503).json({
+        error: 'Unable to verify your inquiry right now. Please try again in a moment.',
+        retryable: true,
+      });
+    }
+  });
+
+  app.post('/api/inquiries', async (req: Request, res: Response) => {
+    const clientIp = getClientIp(req);
+    const rate = checkRateLimit(`submit:${clientIp}`);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: 'Too many submission attempts. Please wait a moment and try again.',
+        retryable: true,
+      });
+      return;
+    }
+
+    const parsed = validateInquiryFormFields(req.body);
+    if (parsed.ok === false) {
+      res.status(400).json({
+        ok: false,
+        saved: false,
+        error: parsed.error,
+        retryable: false,
+      });
+      return;
+    }
+
+    const submission = parsed.data;
+
+    // Mandatory server-side AI revalidation immediately before saving
+    let validation;
+    try {
+      validation = await evaluateInquiryWithGemini({
+        inquiryType: submission.inquiryType,
+        message: submission.message,
+      });
+    } catch (err) {
+      if (err instanceof InquiryValidatorServiceError) {
+        res.status(err.statusCode).json({
+          ok: false,
+          saved: false,
+          error: err.message,
+          retryable: err.retryable,
+        });
+        return;
+      }
+
+      console.error('[api/inquiries] Unexpected validation error');
+      res.status(503).json({
+        ok: false,
+        saved: false,
+        error: 'Unable to verify your inquiry right now. Please try again in a moment.',
+        retryable: true,
+      });
+      return;
+    }
+
+    if (validation.status !== 'ACCEPT') {
+      res.status(422).json({
+        ok: false,
+        saved: false,
+        validation,
+        error: validation.suggested_message,
+      });
+      return;
+    }
+
+    try {
+      const outcome = await saveValidatedInquiry(submission, validation);
+      res.status(201).json({
+        ok: true,
+        saved: outcome.saved,
+        destination: outcome.destination,
+        sheetsConfigured: outcome.sheetsConfigured,
+        submittedAt: outcome.submittedAt,
+        validation,
+      });
+    } catch (err) {
+      console.error('[api/inquiries] Storage error:', err instanceof Error ? err.message : 'unknown');
+      res.status(502).json({
+        ok: false,
+        saved: false,
+        error:
+          'Your inquiry was approved, but we hit a temporary issue saving it. Please retry in a moment.',
+        retryable: true,
+      });
+    }
   });
 
   app.post('/api/chat', async (req: Request, res: Response) => {
@@ -207,7 +352,6 @@ async function startServer() {
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          maxOutputTokens: 450,
         },
       });
 
@@ -227,7 +371,16 @@ async function startServer() {
         err && typeof err === 'object' && 'status' in err && typeof err.status === 'number'
           ? err.status
           : 502;
-      console.error('[api/chat] Gemini request failed with status:', status);
+      console.warn('[api/chat] Gemini request returned status:', status);
+
+      if (status === 403 || status === 400) {
+        res.status(503).json({
+          error:
+            'Moko Assistant is currently unavailable because the configured Gemini API key lacks permission or billing access. Please check your API key in Settings > Secrets, or reach us at hello@mokostudio.example.',
+          retryable: true,
+        });
+        return;
+      }
 
       if (status === 429) {
         res.status(429).json({

@@ -43,7 +43,7 @@ export const MOKO_VERIFIED_FACTS = {
     enquiryFormFields: [
       'Full name *',
       'Email address *',
-      'Phone number (optional)',
+      'Phone number *',
       'Inquiry type (Web Development, UI/UX Design, Branding, Graphic Design, Video Editing, or Full Studio Collaboration)',
       'Message *',
     ],
@@ -152,7 +152,7 @@ ${portfolioSummary}
 Direct Contact & Enquiries:
 - Email: ${MOKO_VERIFIED_FACTS.contact.email}
 - Phone (${MOKO_VERIFIED_FACTS.contact.hours}): ${MOKO_VERIFIED_FACTS.contact.phone}
-- Enquiry form on website: Project Brief section (#contact) with Full name, Email address, optional Phone number, Inquiry type, and Message.
+- Enquiry form on website: Project Brief section (#contact) with Full name, Email address, Phone number, Inquiry type, and Message.
 - Turnaround: ${MOKO_VERIFIED_FACTS.contact.replyWindow}
 - External social media handles: None are published on the site.
 

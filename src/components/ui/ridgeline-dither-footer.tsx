@@ -124,20 +124,16 @@ type RidgelineSocialNameMap = { [K in RidgelineSocialIcon]: string };
 
 const PRESETS: RidgelinePresetMap = {
   moko: {
-    paper: "#F4F4F1",
-    ink: "#111111",
-    muted: "#737373",
-    line: "#E5E5E2",
+    paper: "#FFFFFF",
+    ink: "#000000",
+    muted: "#000000",
+    line: "#000000",
     heart: "#E11D48",
     accent: "#E11D48",
     tones: [
-      "#F4F4F1",
-      "#E2ECEA",
-      "#BDD8D4",
-      "#7BB0A9",
-      "#0F766E",
-      "#134742",
-      "#111111",
+      "#FFFFFF",
+      "#E11D48",
+      "#000000",
     ],
   },
   evergreen: {
