@@ -233,15 +233,16 @@ const FOUNDER_TWO_BOOKS: EliasBook[] = [
 
 type FounderKey = 'one' | 'two';
 
-const MARQUEE_PHRASES = Array.from({ length: 4 });
+const MARQUEE_REPEATS = Array.from({ length: 6 });
 
 export function FoundersSection() {
   const [activeFounder, setActiveFounder] = useState<FounderKey | null>(null);
 
   const sectionRef = useRef<HTMLElement>(null);
   const f1WrapRef = useRef<HTMLDivElement>(null);
-  const marqueeWrapRef = useRef<HTMLDivElement>(null);
-  const marqueeTrackRef = useRef<HTMLDivElement>(null);
+  const marqueeStageRef = useRef<HTMLDivElement>(null);
+  const marqueeTrackOneRef = useRef<HTMLDivElement>(null);
+  const marqueeTrackTwoRef = useRef<HTMLDivElement>(null);
   const f2WrapRef = useRef<HTMLDivElement>(null);
   const f1ButtonRef = useRef<HTMLButtonElement>(null);
   const f2ButtonRef = useRef<HTMLButtonElement>(null);
@@ -261,7 +262,7 @@ export function FoundersSection() {
     });
   }, []);
 
-  // Diagonal entrance reveal & scroll-scrubbed horizontal marquee
+  // Diagonal entrance reveal & opposite-direction scroll-scrubbed X-marquee
   useEffect(() => {
     const section = sectionRef.current;
     if (!section) return;
@@ -284,7 +285,7 @@ export function FoundersSection() {
           { x: 0, y: 0, opacity: 1, duration: 0.85, ease: 'power3.out' }
         )
           .fromTo(
-            marqueeWrapRef.current,
+            marqueeStageRef.current,
             { opacity: 0 },
             { opacity: 1, duration: 0.75, ease: 'power2.out' },
             '-=0.55'
@@ -300,14 +301,29 @@ export function FoundersSection() {
       return () => ctx.revert();
     });
 
-    // Desktop scroll-scrubbed marquee & subtle diagonal drift
+    // Desktop scroll-scrubbed double marquee (opposite directions) & subtle founder drift
     mm.add('(min-width: 768px) and (prefers-reduced-motion: no-preference)', () => {
       const ctx = gsap.context(() => {
         gsap.fromTo(
-          marqueeTrackRef.current,
+          marqueeTrackOneRef.current,
           { xPercent: -4 },
           {
-            xPercent: -42,
+            xPercent: -36,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: section,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.6,
+            },
+          }
+        );
+
+        gsap.fromTo(
+          marqueeTrackTwoRef.current,
+          { xPercent: -38 },
+          {
+            xPercent: -6,
             ease: 'none',
             scrollTrigger: {
               trigger: section,
@@ -352,14 +368,29 @@ export function FoundersSection() {
       return () => ctx.revert();
     });
 
-    // Mobile scroll-scrubbed marquee (shorter travel distance, zero horizontal overflow)
+    // Mobile scroll-scrubbed double marquee (tailored travel distance, zero horizontal overflow)
     mm.add('(max-width: 767px) and (prefers-reduced-motion: no-preference)', () => {
       const ctx = gsap.context(() => {
         gsap.fromTo(
-          marqueeTrackRef.current,
-          { xPercent: -6 },
+          marqueeTrackOneRef.current,
+          { xPercent: -4 },
           {
-            xPercent: -24,
+            xPercent: -22,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: section,
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 0.55,
+            },
+          }
+        );
+
+        gsap.fromTo(
+          marqueeTrackTwoRef.current,
+          { xPercent: -24 },
+          {
+            xPercent: -6,
             ease: 'none',
             scrollTrigger: {
               trigger: section,
@@ -421,32 +452,70 @@ export function FoundersSection() {
     }, 60);
   };
 
-  const renderMarqueeUnit = (keyPrefix: string) =>
-    MARQUEE_PHRASES.map((_, idx) => (
+  const renderTrackOneUnit = (keyPrefix: string) =>
+    MARQUEE_REPEATS.map((_, idx) => (
       <span
         key={`${keyPrefix}-${idx}`}
-        className={`inline-flex items-center gap-4 sm:gap-6 pr-4 sm:pr-6 shrink-0 ${
+        className={`inline-flex items-center gap-4 sm:gap-5 pr-4 sm:pr-5 shrink-0 ${
           idx > 0 ? 'motion-reduce:hidden' : 'motion-reduce:pr-0'
         }`}
       >
-        <span className="font-title font-semibold text-[#111111]/85">
-          MOKO STUDIO
+        <span className="font-mono font-medium text-[#111111]/75">
+          TWO MINDS
+        </span>
+        <span aria-hidden="true" className="text-[#0F766E] font-light">
+          —
+        </span>
+        <span className="font-mono font-normal text-[#111111]/65">
+          ONE STUDIO
         </span>
         <span aria-hidden="true" className="text-[#E11D48]/80 font-light">
           —
         </span>
-        <span className="font-mono font-normal text-[#111111]/60">
-          TWO MINDS, ONE VISION
-        </span>
-        <span aria-hidden="true" className="text-[#0F766E]/80 font-light">
-          —
-        </span>
-        <span className="font-mono font-normal text-[#111111]/60">
+        <span className="font-mono font-normal text-[#111111]/65">
           CREATIVE COLLABORATION
         </span>
         <span
           aria-hidden="true"
-          className="text-[#111111]/25 font-light motion-reduce:hidden"
+          className="text-[#111111]/30 font-light motion-reduce:hidden"
+        >
+          —
+        </span>
+      </span>
+    ));
+
+  const renderTrackTwoUnit = (keyPrefix: string) =>
+    MARQUEE_REPEATS.map((_, idx) => (
+      <span
+        key={`${keyPrefix}-${idx}`}
+        className={`inline-flex items-center gap-4 sm:gap-5 pr-4 sm:pr-5 shrink-0 ${
+          idx > 0 ? 'motion-reduce:hidden' : 'motion-reduce:pr-0'
+        }`}
+      >
+        <span className="font-mono font-medium text-[#111111]/90">
+          DESIGN
+        </span>
+        <span aria-hidden="true" className="text-[#E11D48] font-light">
+          —
+        </span>
+        <span className="font-mono font-medium text-[#111111]/90">
+          DEVELOPMENT
+        </span>
+        <span aria-hidden="true" className="text-[#0F766E] font-light">
+          —
+        </span>
+        <span className="font-mono font-normal text-[#111111]/75">
+          VISUAL STORYTELLING
+        </span>
+        <span aria-hidden="true" className="text-[#E11D48] font-light">
+          —
+        </span>
+        <span className="font-title font-semibold text-[#111111]">
+          MOKO STUDIO
+        </span>
+        <span
+          aria-hidden="true"
+          className="text-[#111111]/30 font-light motion-reduce:hidden"
         >
           —
         </span>
@@ -461,27 +530,19 @@ export function FoundersSection() {
         aria-label="Moko Studio Founders"
         className="relative overflow-hidden bg-[#FAFAF9] text-[#111111] border-t border-[#111111]/[0.08]"
       >
-        {/* Faint architectural diagonal hairline connecting upper-left to lower-right */}
-        <svg
+        {/* Soft horizontal viewport-edge fades so the diagonal strips dissolve cleanly without clipping */}
+        <div
           aria-hidden="true"
-          viewBox="0 0 1440 680"
-          preserveAspectRatio="none"
-          className="pointer-events-none absolute inset-0 w-full h-full opacity-[0.08]"
-        >
-          <line
-            x1="80"
-            y1="90"
-            x2="1360"
-            y2="590"
-            stroke="#111111"
-            strokeWidth="1"
-            strokeDasharray="4 6"
-          />
-        </svg>
+          className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-20 md:w-28 z-[25] bg-gradient-to-r from-[#FAFAF9] via-[#FAFAF9]/75 to-transparent"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-20 md:w-28 z-[25] bg-gradient-to-l from-[#FAFAF9] via-[#FAFAF9]/75 to-transparent"
+        />
 
-        <div className="relative max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl py-20 md:py-28 lg:py-32 min-h-[56svh] md:min-h-[68svh] flex flex-col justify-between gap-8 md:gap-10">
+        <div className="relative max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl py-20 md:py-28 lg:py-32 min-h-[60svh] md:min-h-[72svh] flex flex-col justify-between gap-8 md:gap-10">
           {/* Top editorial index bar */}
-          <div className="flex items-center justify-between gap-4">
+          <div className="relative z-30 flex items-center justify-between gap-4">
             <span className="font-mono text-mono-sm text-[#0F766E] uppercase">
               [10 — THE FOUNDERS]
             </span>
@@ -493,10 +554,10 @@ export function FoundersSection() {
             />
           </div>
 
-          {/* Diagonal Typography Composition: FOUNDER 01 (upper-left) — [Scroll-Scrubbed Marquee] — FOUNDER 02 (lower-right) */}
-          <div className="flex-1 flex flex-col justify-center gap-7 sm:gap-9 md:gap-10 py-4 md:py-6">
+          {/* Diagonal Typography Composition: FOUNDER 01 (upper-left) — [Shallow X Double Marquee] — FOUNDER 02 (lower-right) */}
+          <div className="flex-1 flex flex-col justify-center gap-6 sm:gap-8 md:gap-10 py-4 md:py-6">
             {/* Upper-Left: FOUNDER 01 */}
-            <div ref={f1WrapRef} className="self-start max-w-full will-change-transform">
+            <div ref={f1WrapRef} className="relative z-30 self-start max-w-full will-change-transform">
               <Magnetic strength={0.12}>
                 <button
                   ref={f1ButtonRef}
@@ -533,36 +594,45 @@ export function FoundersSection() {
               </Magnetic>
             </div>
 
-            {/* Center: Scroll-Scrubbed Editorial Marquee Divider */}
+            {/* Center: Shallow X-Shaped Scroll-Scrubbed Double Marquee */}
             <div
-              ref={marqueeWrapRef}
+              ref={marqueeStageRef}
               aria-hidden="true"
-              className="relative left-1/2 -translate-x-1/2 w-screen overflow-hidden py-3 sm:py-4 select-none pointer-events-none"
-              style={{
-                maskImage:
-                  'linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%)',
-                WebkitMaskImage:
-                  'linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%)',
-              }}
+              className="relative left-1/2 -translate-x-1/2 w-screen h-[160px] sm:h-[210px] md:h-[270px] lg:h-[310px] flex items-center justify-center select-none pointer-events-none"
             >
-              {/* Whisper-thin hairline top & bottom guides */}
-              <div className="border-y border-[#111111]/[0.08] py-3 sm:py-3.5">
+              {/* Track 1 — shallow ascending diagonal (-10deg mobile / -10.5deg md+), subtle #FAFAF9 strip */}
+              <div className="absolute z-10 w-[145vw] sm:w-[138vw] md:w-[132vw] overflow-hidden -rotate-[10deg] md:-rotate-[10.5deg] origin-center border-y border-[#111111]/[0.11] bg-[#FAFAF9]/95 py-2 sm:py-2.5">
                 <div
-                  ref={marqueeTrackRef}
-                  className="flex w-max items-center whitespace-nowrap text-[11px] sm:text-xs md:text-[13px] tracking-[0.22em] sm:tracking-[0.26em] uppercase leading-none will-change-transform motion-reduce:w-full motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:px-6 motion-reduce:whitespace-normal motion-reduce:text-center"
+                  ref={marqueeTrackOneRef}
+                  className="flex w-max items-center whitespace-nowrap text-[10px] sm:text-[11px] md:text-[12px] tracking-[0.2em] sm:tracking-[0.25em] uppercase leading-none will-change-transform motion-reduce:w-full motion-reduce:justify-center"
                 >
-                  <div className="flex shrink-0 items-center motion-reduce:flex-wrap motion-reduce:justify-center">
-                    {renderMarqueeUnit('a')}
+                  <div className="flex shrink-0 items-center motion-reduce:justify-center">
+                    {renderTrackOneUnit('t1-a')}
                   </div>
                   <div className="flex shrink-0 items-center motion-reduce:hidden">
-                    {renderMarqueeUnit('b')}
+                    {renderTrackOneUnit('t1-b')}
+                  </div>
+                </div>
+              </div>
+
+              {/* Track 2 — shallow descending diagonal (+10deg mobile / +10.5deg md+), crossing cleanly over Track 1 */}
+              <div className="absolute z-20 w-[145vw] sm:w-[138vw] md:w-[132vw] overflow-hidden rotate-[10deg] md:rotate-[10.5deg] origin-center border-y border-[#111111]/[0.18] bg-[#F3F3EF]/[0.97] py-2 sm:py-2.5 shadow-[0_10px_28px_-14px_rgba(17,17,17,0.16)]">
+                <div
+                  ref={marqueeTrackTwoRef}
+                  className="flex w-max items-center whitespace-nowrap text-[10px] sm:text-[11px] md:text-[12px] tracking-[0.2em] sm:tracking-[0.25em] uppercase leading-none will-change-transform motion-reduce:w-full motion-reduce:justify-center"
+                >
+                  <div className="flex shrink-0 items-center motion-reduce:justify-center">
+                    {renderTrackTwoUnit('t2-a')}
+                  </div>
+                  <div className="flex shrink-0 items-center motion-reduce:hidden">
+                    {renderTrackTwoUnit('t2-b')}
                   </div>
                 </div>
               </div>
             </div>
 
             {/* Lower-Right: FOUNDER 02 */}
-            <div ref={f2WrapRef} className="self-end max-w-full text-right will-change-transform">
+            <div ref={f2WrapRef} className="relative z-30 self-end max-w-full text-right will-change-transform">
               <Magnetic strength={0.12}>
                 <button
                   ref={f2ButtonRef}
@@ -601,7 +671,7 @@ export function FoundersSection() {
           </div>
 
           {/* Quiet footer cue */}
-          <div className="flex items-center justify-between gap-4 pt-4 border-t border-[#111111]/[0.07]">
+          <div className="relative z-30 flex items-center justify-between gap-4 pt-4 border-t border-[#111111]/[0.07]">
             <span className="font-mono text-mono-sm text-[#737373] uppercase">
               Select either signature to inspect profile
             </span>

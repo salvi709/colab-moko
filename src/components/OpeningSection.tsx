@@ -182,7 +182,7 @@ export function OpeningSection({ onExplore }: OpeningSectionProps) {
                     <span
                       key={idx}
                       data-open-char
-                      className="inline-block text-[#FB7185] will-change-transform"
+                      className="inline-block text-[#E11D48] will-change-transform"
                     >
                       {ch}
                     </span>
