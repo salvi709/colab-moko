@@ -748,11 +748,18 @@ export function ContactSection({
                             href={founder.whatsappUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            aria-label={`${founder.whatsappLabel} — ${founder.name}`}
-                            className={`min-h-[44px] w-full rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 ${accentHoverBorder} px-3.5 py-2.5 flex items-center gap-2.5 text-[#FAFAF9] font-body text-xs sm:text-[13px] font-medium transition-colors duration-200 focus-visible:outline focus-visible:outline-2 ${accentFocus}`}
+                            aria-label={`${founder.whatsappLabel} — ${founder.name}${founder.displayNumber ? ` (${founder.displayNumber})` : ''}`}
+                            className={`min-h-[44px] w-full rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 ${accentHoverBorder} px-3.5 py-2.5 flex items-center justify-between gap-2 text-[#FAFAF9] font-body text-xs sm:text-[13px] font-medium transition-colors duration-200 focus-visible:outline focus-visible:outline-2 ${accentFocus}`}
                           >
-                            <WhatsAppIcon className={`w-4 h-4 shrink-0 ${accentText}`} />
-                            <span className="truncate">{founder.whatsappLabel}</span>
+                            <span className="inline-flex items-center gap-2.5 min-w-0">
+                              <WhatsAppIcon className={`w-4 h-4 shrink-0 ${accentText}`} />
+                              <span className="truncate">{founder.whatsappLabel}</span>
+                            </span>
+                            {founder.displayNumber && (
+                              <span className="font-mono text-[10.5px] tracking-wide text-[#D4D4D0] tabular-nums shrink-0">
+                                {founder.displayNumber}
+                              </span>
+                            )}
                           </a>
                         ) : (
                           <span
@@ -774,11 +781,18 @@ export function ContactSection({
                         {founder.telUrl ? (
                           <a
                             href={founder.telUrl}
-                            aria-label={`${founder.callLabel} — ${founder.name}`}
-                            className={`min-h-[44px] w-full rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 ${accentHoverBorder} px-3.5 py-2.5 flex items-center gap-2.5 text-[#FAFAF9] font-body text-xs sm:text-[13px] font-medium transition-colors duration-200 focus-visible:outline focus-visible:outline-2 ${accentFocus}`}
+                            aria-label={`${founder.callLabel} — ${founder.name}${founder.displayNumber ? ` (${founder.displayNumber})` : ''}`}
+                            className={`min-h-[44px] w-full rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 ${accentHoverBorder} px-3.5 py-2.5 flex items-center justify-between gap-2 text-[#FAFAF9] font-body text-xs sm:text-[13px] font-medium transition-colors duration-200 focus-visible:outline focus-visible:outline-2 ${accentFocus}`}
                           >
-                            <Phone className={`w-4 h-4 shrink-0 ${accentText}`} aria-hidden="true" />
-                            <span className="truncate">{founder.callLabel}</span>
+                            <span className="inline-flex items-center gap-2.5 min-w-0">
+                              <Phone className={`w-4 h-4 shrink-0 ${accentText}`} aria-hidden="true" />
+                              <span className="truncate">{founder.callLabel}</span>
+                            </span>
+                            {founder.displayNumber && (
+                              <span className="font-mono text-[10.5px] tracking-wide text-[#D4D4D0] tabular-nums shrink-0">
+                                {founder.displayNumber}
+                              </span>
+                            )}
                           </a>
                         ) : (
                           <span

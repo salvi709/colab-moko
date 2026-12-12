@@ -1588,7 +1588,7 @@ const HeroSection = () => {
 
         <div className="ea-wrap ea-stage">
           <m.div ref={canvasRef} className="ea-canvas" style={spotStyle}>
-            <div className="ea-figure">
+            <div className={cn('ea-figure', !IMAGES.portrait && 'ea-figure-no-portrait')}>
               <div className="ea-layer ea-layer-name ea-layer-base">
                 <h2 className="ea-name font-ea-display font-black uppercase">
                   <span className="sr-only">{`${NAME.first} ${NAME.last}`}</span>
@@ -2105,6 +2105,10 @@ const BLOCK_CSS = `
   margin: 3cqw 0 0 auto;
   border-radius: 22px 22px 0 0;
   background: var(--color-ea-paper);
+}
+
+.ea-figure-no-portrait::after {
+  display: none;
 }
 
 .ea-portrait {

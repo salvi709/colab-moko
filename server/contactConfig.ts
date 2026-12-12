@@ -1,6 +1,10 @@
 export const WHATSAPP_DEFAULT_MESSAGE =
   "Hey Moko Studio! I'm interested in discussing a project. I'd like to know more about your services.";
 
+const DEFAULT_STUDIO_EMAIL = 'mokostudio123@gmail.com';
+const DEFAULT_FOUNDER_01_NUMBER = '+919922662787';
+const DEFAULT_FOUNDER_02_NUMBER = '+919552407124';
+
 export interface PublicFounderContact {
   id: 'founder-01' | 'founder-02';
   shortLabel: string;
@@ -8,6 +12,7 @@ export interface PublicFounderContact {
   role: string;
   whatsappLabel: string;
   callLabel: string;
+  displayNumber: string | null;
   whatsappUrl: string | null;
   telUrl: string | null;
 }
@@ -65,21 +70,7 @@ export function isValidConfiguredDigits(digits: string): boolean {
   return !OBVIOUS_PLACEHOLDER_PATTERNS.some((pattern) => pattern.test(digits));
 }
 
-export function normalizeWhatsAppUrl(
-  rawNumber: string,
-  message = WHATSAPP_DEFAULT_MESSAGE
-): string | null {
-  const trimmed = rawNumber.trim();
-  if (!trimmed || PLACEHOLDER_TEXT_PATTERN.test(trimmed)) return null;
-  if (/[a-zA-Z]/.test(trimmed)) return null;
-
-  const digits = trimmed.replace(/\D/g, '');
-  if (!isValidConfiguredDigits(digits)) return null;
-
-  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
-}
-
-export function normalizeTelUrl(rawNumber: string): string | null {
+function normalizeDialDigits(rawNumber: string): { digits: string; hadPlus: boolean } | null {
   const trimmed = rawNumber.trim();
   if (!trimmed || PLACEHOLDER_TEXT_PATTERN.test(trimmed)) return null;
   if (/[a-zA-Z]/.test(trimmed)) return null;
@@ -88,8 +79,39 @@ export function normalizeTelUrl(rawNumber: string): string | null {
   const digits = trimmed.replace(/\D/g, '');
   if (!isValidConfiguredDigits(digits)) return null;
 
-  const prefix = trimmed.startsWith('+') ? '+' : '';
-  return `tel:${prefix}${digits}`;
+  // Prefix Indian mobile numbers entered as 10 digits so wa.me and tel: work globally
+  if (digits.length === 10 && /^[6-9]\d{9}$/.test(digits)) {
+    return { digits: `91${digits}`, hadPlus: true };
+  }
+
+  return { digits, hadPlus: trimmed.startsWith('+') };
+}
+
+export function formatDisplayPhone(rawNumber: string): string | null {
+  const normalized = normalizeDialDigits(rawNumber);
+  if (!normalized) return null;
+  const { digits, hadPlus } = normalized;
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
+  }
+  return `${hadPlus ? '+' : ''}${digits}`;
+}
+
+export function normalizeWhatsAppUrl(
+  rawNumber: string,
+  message = WHATSAPP_DEFAULT_MESSAGE
+): string | null {
+  const normalized = normalizeDialDigits(rawNumber);
+  if (!normalized) return null;
+
+  return `https://wa.me/${normalized.digits}?text=${encodeURIComponent(message)}`;
+}
+
+export function normalizeTelUrl(rawNumber: string): string | null {
+  const normalized = normalizeDialDigits(rawNumber);
+  if (!normalized) return null;
+
+  return `tel:${normalized.hadPlus ? '+' : ''}${normalized.digits}`;
 }
 
 export function sanitizeHeaderEmail(rawEmail: string): string | null {
@@ -172,14 +194,24 @@ export function getPublicContactConfig(): PublicContactConfig {
   const configuredEmail =
     resolveInquiryRecipientEmail() ??
     sanitizeHeaderEmail(envTrim('STUDIO_CONTACT_EMAIL')) ??
-    null;
+    DEFAULT_STUDIO_EMAIL;
 
   const founder1WhatsappRaw =
-    envTrim('FOUNDER_01_WHATSAPP') || envTrim('VITE_FOUNDER_01_WHATSAPP');
+    envTrim('FOUNDER_01_WHATSAPP') ||
+    envTrim('VITE_FOUNDER_01_WHATSAPP') ||
+    DEFAULT_FOUNDER_01_NUMBER;
   const founder2WhatsappRaw =
-    envTrim('FOUNDER_02_WHATSAPP') || envTrim('VITE_FOUNDER_02_WHATSAPP');
-  const founder1PhoneRaw = envTrim('FOUNDER_01_PHONE') || envTrim('VITE_FOUNDER_01_PHONE');
-  const founder2PhoneRaw = envTrim('FOUNDER_02_PHONE') || envTrim('VITE_FOUNDER_02_PHONE');
+    envTrim('FOUNDER_02_WHATSAPP') ||
+    envTrim('VITE_FOUNDER_02_WHATSAPP') ||
+    DEFAULT_FOUNDER_02_NUMBER;
+  const founder1PhoneRaw =
+    envTrim('FOUNDER_01_PHONE') ||
+    envTrim('VITE_FOUNDER_01_PHONE') ||
+    DEFAULT_FOUNDER_01_NUMBER;
+  const founder2PhoneRaw =
+    envTrim('FOUNDER_02_PHONE') ||
+    envTrim('VITE_FOUNDER_02_PHONE') ||
+    DEFAULT_FOUNDER_02_NUMBER;
 
   return {
     email: configuredEmail,
@@ -191,6 +223,7 @@ export function getPublicContactConfig(): PublicContactConfig {
         role: 'Brand & Graphic Systems',
         whatsappLabel: 'WhatsApp — Founder 01',
         callLabel: 'Call — Founder 01',
+        displayNumber: formatDisplayPhone(founder1PhoneRaw) ?? formatDisplayPhone(founder1WhatsappRaw),
         whatsappUrl: normalizeWhatsAppUrl(founder1WhatsappRaw),
         telUrl: normalizeTelUrl(founder1PhoneRaw),
       },
@@ -201,6 +234,7 @@ export function getPublicContactConfig(): PublicContactConfig {
         role: 'Web Engineering & Motion',
         whatsappLabel: 'WhatsApp — Founder 02',
         callLabel: 'Call — Founder 02',
+        displayNumber: formatDisplayPhone(founder2PhoneRaw) ?? formatDisplayPhone(founder2WhatsappRaw),
         whatsappUrl: normalizeWhatsAppUrl(founder2WhatsappRaw),
         telUrl: normalizeTelUrl(founder2PhoneRaw),
       },

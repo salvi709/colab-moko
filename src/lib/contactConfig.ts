@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 
+const WHATSAPP_DEFAULT_MESSAGE =
+  "Hey Moko Studio! I'm interested in discussing a project. I'd like to know more about your services.";
+
 export interface FounderContactOption {
   id: 'founder-01' | 'founder-02';
   shortLabel: string;
@@ -7,6 +10,7 @@ export interface FounderContactOption {
   role: string;
   whatsappLabel: string;
   callLabel: string;
+  displayNumber: string | null;
   whatsappUrl: string | null;
   telUrl: string | null;
 }
@@ -17,7 +21,7 @@ export interface StudioContactConfig {
 }
 
 const DEFAULT_CONTACT_CONFIG: StudioContactConfig = {
-  email: null,
+  email: 'mokostudio123@gmail.com',
   founders: [
     {
       id: 'founder-01',
@@ -26,8 +30,9 @@ const DEFAULT_CONTACT_CONFIG: StudioContactConfig = {
       role: 'Brand & Graphic Systems',
       whatsappLabel: 'WhatsApp — Founder 01',
       callLabel: 'Call — Founder 01',
-      whatsappUrl: null,
-      telUrl: null,
+      displayNumber: '+91 99226 62787',
+      whatsappUrl: `https://wa.me/919922662787?text=${encodeURIComponent(WHATSAPP_DEFAULT_MESSAGE)}`,
+      telUrl: 'tel:+919922662787',
     },
     {
       id: 'founder-02',
@@ -36,8 +41,9 @@ const DEFAULT_CONTACT_CONFIG: StudioContactConfig = {
       role: 'Web Engineering & Motion',
       whatsappLabel: 'WhatsApp — Founder 02',
       callLabel: 'Call — Founder 02',
-      whatsappUrl: null,
-      telUrl: null,
+      displayNumber: '+91 95524 07124',
+      whatsappUrl: `https://wa.me/919552407124?text=${encodeURIComponent(WHATSAPP_DEFAULT_MESSAGE)}`,
+      telUrl: 'tel:+919552407124',
     },
   ],
 };
@@ -60,6 +66,22 @@ function sanitizeTelHref(raw: unknown): string | null {
   return trimmed;
 }
 
+function deriveDisplayNumber(rawDisplay: unknown, telUrl: string | null, whatsappUrl: string | null): string | null {
+  if (typeof rawDisplay === 'string' && rawDisplay.trim()) {
+    return rawDisplay.trim();
+  }
+  const source = telUrl || whatsappUrl;
+  if (!source) return null;
+  const digits = source.replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
+  }
+  if (digits.length === 10 && /^[6-9]\d{9}$/.test(digits)) {
+    return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
+  }
+  return digits ? `+${digits}` : null;
+}
+
 function sanitizePublicEmail(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
@@ -79,15 +101,19 @@ function parseContactConfig(raw: unknown): StudioContactConfig {
     const item = rawFounders[index];
     if (!item || typeof item !== 'object') return fallback;
     const record = item as Record<string, unknown>;
+    const whatsappUrl = sanitizeWhatsAppHref(record.whatsappUrl) ?? fallback.whatsappUrl;
+    const telUrl = sanitizeTelHref(record.telUrl) ?? fallback.telUrl;
     return {
       ...fallback,
-      whatsappUrl: sanitizeWhatsAppHref(record.whatsappUrl),
-      telUrl: sanitizeTelHref(record.telUrl),
+      displayNumber:
+        deriveDisplayNumber(record.displayNumber, telUrl, whatsappUrl) ?? fallback.displayNumber,
+      whatsappUrl,
+      telUrl,
     };
   };
 
   return {
-    email: sanitizePublicEmail(obj.email),
+    email: sanitizePublicEmail(obj.email) ?? DEFAULT_CONTACT_CONFIG.email,
     founders: [mapFounder(0), mapFounder(1)],
   };
 }
