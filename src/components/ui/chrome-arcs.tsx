@@ -315,7 +315,8 @@ export function ChromeArcs({
     let cw = 0, ch = 0, ref = 1
     const resize = () => {
       const r = canvas.getBoundingClientRect()
-      const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / Math.max(r.width * r.height, 1)))
+      const maxDpr = window.innerWidth < 768 ? 1.35 : 2
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr, Math.sqrt(MAX_PIXELS / Math.max(r.width * r.height, 1)))
       cw = Math.max(1, Math.round(r.width * dpr))
       ch = Math.max(1, Math.round(r.height * dpr))
       if (canvas.width !== cw || canvas.height !== ch) {
@@ -395,6 +396,7 @@ export function ChromeArcs({
   }, [speed, rings, tintKey, intensity, interactive, fallback])
 
   const track = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "touch") return
     const r = rootRef.current?.getBoundingClientRect()
     if (!r) return
     pointer.current.x = VIEW_X + (e.clientX - r.left - r.width / 2) * scale.current

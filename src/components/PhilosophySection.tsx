@@ -145,33 +145,41 @@ export function PhilosophySection() {
       ref={sectionRef}
       id="philosophy"
       data-surface-tone="dark"
-      className="relative overflow-hidden bg-[#000000] text-[#FAFAF9] py-section-gap-lg border-b border-white/10"
+      className="relative overflow-hidden bg-[#000000] text-[#FAFAF9] py-16 sm:py-24 lg:py-section-gap-lg border-b border-white/10"
     >
       {/* Subtle Studio Ambient Lighting */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-14 right-0 w-[460px] h-[460px] rounded-full bg-[#E11D48]/[0.09] blur-[140px]"
+        className="pointer-events-none absolute -top-10 -right-24 w-[420px] h-[420px] sm:w-[560px] sm:h-[560px] rounded-full"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(225, 29, 72, 0.14) 0%, rgba(225, 29, 72, 0.04) 45%, transparent 72%)',
+        }}
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-32 -left-24 w-[420px] h-[420px] rounded-full bg-[#0F766E]/[0.1] blur-[140px]"
+        className="pointer-events-none absolute -bottom-32 -left-24 w-[380px] h-[380px] sm:w-[520px] sm:h-[520px] rounded-full"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(15, 118, 110, 0.15) 0%, rgba(15, 118, 110, 0.04) 45%, transparent 72%)',
+        }}
       />
 
       {/* Oversized scroll-scrubbed background display word */}
       <div
         ref={bgWordRef}
         aria-hidden="true"
-        className="pointer-events-none select-none absolute top-16 left-0 font-display text-[clamp(5.5rem,17vw,15rem)] font-bold leading-none tracking-[-0.04em] text-white/[0.03] whitespace-nowrap will-change-transform"
+        className="pointer-events-none select-none absolute top-14 sm:top-16 left-0 font-display text-[clamp(3.25rem,17vw,15rem)] sm:text-[clamp(5.5rem,17vw,15rem)] font-bold leading-none tracking-[-0.04em] text-white/[0.03] whitespace-nowrap will-change-transform"
       >
         CONVICTION · CLARITY
       </div>
 
-      <div className="relative max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl flex flex-col gap-unit-2xl">
+      <div className="relative max-w-[1440px] mx-auto px-4 sm:px-unit-lg lg:px-unit-2xl flex flex-col gap-10 sm:gap-unit-2xl">
         <div
           ref={topBarRef}
-          className="flex flex-wrap items-center justify-between gap-unit-md border-b border-white/12 pb-unit-md"
+          className="flex flex-wrap items-center justify-between gap-2 sm:gap-unit-md border-b border-white/12 pb-unit-md"
         >
-          <span className="font-mono text-mono-sm text-[#FB7185] uppercase">
+          <span className="font-mono text-mono-sm text-[#E11D48] uppercase">
             [03 — OUR PHILOSOPHY]
           </span>
           <div className="flex items-center gap-6">
@@ -187,7 +195,7 @@ export function PhilosophySection() {
           </div>
         </div>
 
-        <div className="grid grid-cols-12 gap-unit-xl items-end">
+        <div className="grid grid-cols-12 gap-7 sm:gap-unit-xl items-end">
           <div className="col-span-12 lg:col-span-8">
             <h2
               ref={headlineRef}
@@ -196,7 +204,7 @@ export function PhilosophySection() {
               Good work lives where{' '}
               <span
                 style={{ fontFamily: 'var(--font-editorial-serif)' }}
-                className="italic font-semibold text-[#FB7185] text-[1.06em]"
+                className="italic font-semibold text-[#E11D48] text-[1.06em]"
               >
                 thoughtful design
               </span>
@@ -206,7 +214,7 @@ export function PhilosophySection() {
 
           <div
             ref={cardRef}
-            className="col-span-12 lg:col-span-4 rounded-[22px] border border-white/12 bg-white/[0.04] backdrop-blur-sm p-6 sm:p-7 flex flex-col gap-3"
+            className="col-span-12 lg:col-span-4 rounded-[22px] border border-white/12 bg-white/[0.04] backdrop-blur-sm p-5 sm:p-7 flex flex-col gap-3"
           >
             <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#5EEAD4]">
               Studio Conviction
@@ -220,17 +228,17 @@ export function PhilosophySection() {
         <div>
           <div
             ref={ruleRef}
-            className="h-px w-full bg-white/15 origin-left mb-6 will-change-transform"
+            className="h-px w-full bg-white/15 origin-left mb-5 sm:mb-6 will-change-transform"
           />
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
             {PHILOSOPHY_PILLARS.map((pillar) => (
               <div
                 key={pillar.index}
                 data-pillar-card
-                className="group rounded-[20px] p-6 bg-white/[0.025] hover:bg-white/[0.055] border border-white/[0.07] hover:border-white/15 transition-all duration-200 flex flex-col gap-3"
+                className="group rounded-[20px] p-5 sm:p-6 bg-white/[0.025] hover:bg-white/[0.055] border border-white/[0.07] hover:border-white/15 transition-all duration-200 flex flex-col gap-3"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs text-[#FB7185] tabular-nums">
+                  <span className="font-mono text-xs text-[#E11D48] tabular-nums">
                     {pillar.index}
                   </span>
                   <span

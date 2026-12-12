@@ -2047,7 +2047,7 @@ const BLOCK_CSS = `
     'pad'
     'book'
     'socials';
-  row-gap: 40px;
+  row-gap: 32px;
 }
 
 .ea-figure {
@@ -2144,7 +2144,7 @@ const BLOCK_CSS = `
 }
 
 .ea-intro-description {
-  max-width: 260px;
+  max-width: min(100%, 340px);
   font-size: 15px;
   line-height: 1.55;
 }
@@ -2178,6 +2178,7 @@ const BLOCK_CSS = `
       'pad pad'
       'socials socials';
     column-gap: 32px;
+    row-gap: 40px;
   }
   .ea-figure::after {
     height: 48cqw;
@@ -2193,7 +2194,13 @@ const BLOCK_CSS = `
   display: flex;
   flex-direction: column;
   height: 100%;
-  min-height: 380px;
+  min-height: 320px;
+}
+
+@media (min-width: 640px) {
+  .ea-pad-inner {
+    min-height: 380px;
+  }
 }
 
 .ea-letter-sheet,
@@ -2205,18 +2212,24 @@ const BLOCK_CSS = `
 }
 
 .ea-letter-sheet {
-  padding: 24px 22px 18px;
+  padding: 20px 18px 16px;
   border-radius: 16px;
   background: #fbf9f5;
   box-shadow: 0 22px 48px -20px rgb(17 17 17 / 0.28);
 }
 
+@media (min-width: 640px) {
+  .ea-letter-sheet {
+    padding: 24px 22px 18px;
+  }
+}
+
 .ea-letter-eyebrow {
-  padding-right: 64px;
+  padding-right: 88px;
   color: var(--color-ea-muted);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
 }
 

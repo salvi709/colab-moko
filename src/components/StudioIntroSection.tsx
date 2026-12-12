@@ -130,8 +130,8 @@ export function StudioIntroSection() {
         className="pointer-events-none hidden lg:block absolute top-0 left-12 w-px h-20 origin-top bg-gradient-to-b from-[#E11D48] to-[#5EEAD4]/50"
       />
 
-      <div className="max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl py-section-gap relative">
-        <div className="grid grid-cols-12 gap-unit-lg items-start">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-unit-lg lg:px-unit-2xl py-14 sm:py-20 lg:py-section-gap relative">
+        <div className="grid grid-cols-12 gap-8 sm:gap-unit-lg items-start">
           <div
             ref={leftColRef}
             className="col-span-12 lg:col-span-4 flex flex-col gap-unit-md will-change-transform"
@@ -148,11 +148,11 @@ export function StudioIntroSection() {
               coordinate="01 / 11"
               tone="dark"
               variant="circle"
-              className="mt-4"
+              className="mt-2 sm:mt-4"
             />
           </div>
 
-          <div className="col-span-12 lg:col-span-7 lg:col-start-6 flex flex-col gap-unit-xl">
+          <div className="col-span-12 lg:col-span-7 lg:col-start-6 flex flex-col gap-8 sm:gap-unit-xl">
             <p
               ref={statementRef}
               className="font-headline text-headline-lg-mobile md:text-headline-md lg:text-headline-lg text-[#FAFAF9] text-balance"
@@ -178,7 +178,7 @@ export function StudioIntroSection() {
             </p>
             <div
               ref={proseGridRef}
-              className="grid grid-cols-1 md:grid-cols-2 gap-unit-xl pt-unit-lg border-t border-white/12"
+              className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-unit-xl pt-6 sm:pt-unit-lg border-t border-white/12"
             >
               <p className="font-body text-body-md text-[#A3A3A3] text-pretty">
                 Every commission begins from first principles: typography, rhythm, spatial tension, and how a visitor moves through an idea.

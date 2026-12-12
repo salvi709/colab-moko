@@ -28,7 +28,7 @@ export const SILK_PALETTES = {
     colors: ["#000000", "#070707", "#141414", "#E11D48"],
     text: "#FAFAF9",
     mode: "dark",
-    secondaryAccent: "#FB7185",
+    secondaryAccent: "#E11D48",
   },
   claret: {
     colors: ["#16050a", "#5e1120", "#b5493c", "#f2d4b0"],
@@ -98,9 +98,10 @@ export function hexToRgb(hex: string): [number, number, number] {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
-/** Canvas backing size: CSS size times a device ratio capped at 2. */
+/** Canvas backing size: CSS size times a device ratio capped cleanly for mobile and desktop. */
 export function backing(css: number, dpr: number): number {
-  return Math.max(1, Math.round(css * Math.min(2, Math.max(1, dpr || 1))));
+  const cap = typeof window !== "undefined" && window.innerWidth < 768 ? 1.35 : 2;
+  return Math.max(1, Math.round(css * Math.min(cap, Math.max(1, dpr || 1))));
 }
 
 /** Pointer in shader space: centred, y up, height spans -0.5..0.5. */
@@ -189,22 +190,30 @@ const CSS =
   ".smh-fallback{position:absolute;inset:0;z-index:0;background:radial-gradient(120% 90% at 75% 30%,color-mix(in oklab,var(--smh-c3) 18%,var(--smh-c1)),var(--smh-bg) 74%)}" +
   ".smh-shade{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(102deg,color-mix(in oklab,var(--smh-bg) 86%,transparent) 0%,color-mix(in oklab,var(--smh-c2) 56%,transparent) 44%,color-mix(in oklab,var(--smh-c1) 12%,transparent) 74%,transparent 100%)}" +
   ".smh-root[data-mode='dark'] .smh-shade{background:linear-gradient(to bottom,var(--smh-bg) 0%,color-mix(in oklab,var(--smh-bg) 78%,transparent) 9%,transparent 26%,transparent 74%,color-mix(in oklab,var(--smh-bg) 78%,transparent) 91%,var(--smh-bg) 100%),linear-gradient(102deg,color-mix(in oklab,var(--smh-bg) 78%,transparent) 0%,transparent 62%)}" +
-  ".smh-inner{position:relative;z-index:2;width:100%;max-width:1440px;margin:0 auto;display:flex;flex-direction:column;justify-content:space-between;padding:7.25rem var(--spacing-unit-lg,24px) 5rem;pointer-events:none}" +
+  ".smh-inner{position:relative;z-index:2;width:100%;max-width:1440px;margin:0 auto;display:flex;flex-direction:column;justify-content:space-between;padding:5.5rem 16px 3.75rem;pointer-events:none}" +
+  "@media (min-width:640px){.smh-inner{padding:7.25rem var(--spacing-unit-lg,24px) 5rem}}" +
   "@media (min-width:1024px){.smh-inner{padding:8.25rem var(--spacing-unit-2xl,48px) 5.5rem}}" +
-  ".smh-eyebrow{display:inline-flex;align-items:center;gap:12px;font-family:var(--font-mono,'JetBrains Mono',monospace);font-size:0.6875rem;line-height:1.4;letter-spacing:0.08em;font-weight:500;text-transform:uppercase;color:color-mix(in oklab,var(--smh-text) 62%,transparent)}" +
-  ".smh-eyebrow-rule{width:24px;height:1px;background:var(--smh-c3);flex-shrink:0}" +
-  ".smh-h{margin:1.25rem 0 0;font-family:var(--font-display,'Bricolage Grotesque',sans-serif);font-weight:700;font-size:clamp(2.65rem,7.2vw,5.75rem);line-height:0.98;letter-spacing:-0.03em;max-width:13ch;text-wrap:balance;color:var(--smh-text)}" +
-  ".smh-h em{font-family:var(--font-editorial-serif,'Cormorant Garamond',Georgia,serif);font-style:italic;font-weight:700;font-size:1.02em;line-height:0.92;letter-spacing:-0.02em;color:var(--smh-c3);display:inline-flex;align-items:center;padding:0.04em 0.34em 0.11em;margin:0 0.04em;border:2px solid var(--smh-c3);border-radius:18px;background:color-mix(in oklab,var(--smh-bg) 76%,transparent);box-shadow:0 14px 32px -14px color-mix(in oklab,var(--smh-c3) 42%,transparent),inset 0 1px 0 rgba(255,255,255,0.88);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);vertical-align:baseline}" +
+  ".smh-eyebrow{display:inline-flex;align-items:center;gap:10px;font-family:var(--font-mono,'JetBrains Mono',monospace);font-size:0.65rem;line-height:1.4;letter-spacing:0.08em;font-weight:500;text-transform:uppercase;color:color-mix(in oklab,var(--smh-text) 62%,transparent);max-width:100%}" +
+  "@media (min-width:640px){.smh-eyebrow{gap:12px;font-size:0.6875rem}}" +
+  ".smh-eyebrow-rule{width:18px;height:1px;background:var(--smh-c3);flex-shrink:0}" +
+  "@media (min-width:640px){.smh-eyebrow-rule{width:24px}}" +
+  ".smh-h{margin:1rem 0 0;font-family:var(--font-display,'Bricolage Grotesque',sans-serif);font-weight:700;font-size:clamp(2.25rem,9.8vw,3.5rem);line-height:1.0;letter-spacing:-0.03em;max-width:100%;text-wrap:balance;color:var(--smh-text)}" +
+  "@media (min-width:640px){.smh-h{margin-top:1.25rem;font-size:clamp(2.65rem,7.2vw,5.75rem);line-height:0.98;max-width:13ch}}" +
+  ".smh-h em{font-family:var(--font-editorial-serif,'Cormorant Garamond',Georgia,serif);font-style:italic;font-weight:700;font-size:1.02em;line-height:0.92;letter-spacing:-0.02em;color:var(--smh-c3);display:inline-flex;align-items:center;padding:0.04em 0.3em 0.1em;margin:0 0.04em;border:2px solid var(--smh-c3);border-radius:12px;background:color-mix(in oklab,var(--smh-bg) 76%,transparent);box-shadow:0 14px 32px -14px color-mix(in oklab,var(--smh-c3) 42%,transparent),inset 0 1px 0 rgba(255,255,255,0.88);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);vertical-align:baseline}" +
+  "@media (min-width:640px){.smh-h em{padding:0.04em 0.34em 0.11em;border-radius:18px}}" +
   ".smh-root[data-mode='dark'] .smh-h em{color:var(--smh-accent2);border-color:color-mix(in oklab,var(--smh-c3) 84%,white 16%);background:rgba(10,10,10,0.72);box-shadow:0 14px 32px -14px color-mix(in oklab,var(--smh-c3) 48%,transparent),inset 0 1px 0 rgba(255,255,255,0.16)}" +
   ".smh-line{display:block;overflow:hidden;padding:0.16em 0.12em;margin:-0.16em -0.12em}" +
   ".smh-line>span{display:inline-block;transform:translateY(105%);transition:transform 1.15s cubic-bezier(.16,1,.3,1)}" +
   ".smh-in .smh-line>span{transform:none}" +
-  ".smh-row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:28px 48px;margin-top:2.5rem;padding-top:1.75rem;border-top:1px solid color-mix(in oklab,var(--smh-text) 12%,transparent)}" +
-  ".smh-desc{margin:0;max-width:46ch;font-family:var(--font-body,'Plus Jakarta Sans',sans-serif);font-size:clamp(0.98rem,1.2vw,1.08rem);line-height:1.68;color:color-mix(in oklab,var(--smh-text) 84%,transparent);text-wrap:pretty}" +
-  ".smh-ctas{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:1.5rem;pointer-events:auto}" +
+  ".smh-row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:22px 48px;margin-top:2rem;padding-top:1.5rem;border-top:1px solid color-mix(in oklab,var(--smh-text) 12%,transparent)}" +
+  "@media (min-width:640px){.smh-row{gap:28px 48px;margin-top:2.5rem;padding-top:1.75rem}}" +
+  ".smh-desc{margin:0;max-width:46ch;font-family:var(--font-body,'Plus Jakarta Sans',sans-serif);font-size:clamp(0.9375rem,1.2vw,1.08rem);line-height:1.68;color:color-mix(in oklab,var(--smh-text) 84%,transparent);text-wrap:pretty}" +
+  ".smh-ctas{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:1.35rem;pointer-events:auto}" +
+  "@media (min-width:640px){.smh-ctas{gap:12px;margin-top:1.5rem}}" +
   ".smh-fade{opacity:0;transform:translateY(14px);transition:opacity 0.9s ease 0.35s,transform 1s cubic-bezier(.16,1,.3,1) 0.35s}" +
   ".smh-in .smh-fade{opacity:1;transform:none}" +
-  ".smh-btn{display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 24px;border-radius:999px;font-family:var(--font-label,'Plus Jakarta Sans',sans-serif);font-size:0.8125rem;letter-spacing:0.05em;font-weight:600;white-space:nowrap;flex-shrink:0;text-decoration:none;cursor:pointer;border:1px solid transparent;transition:transform .35s cubic-bezier(.3,1.5,.5,1),background-color .22s,color .22s,border-color .22s,box-shadow .25s}" +
+  ".smh-btn{display:inline-flex;align-items:center;gap:10px;min-height:46px;height:48px;padding:0 20px;border-radius:999px;font-family:var(--font-label,'Plus Jakarta Sans',sans-serif);font-size:0.8125rem;letter-spacing:0.05em;font-weight:600;white-space:nowrap;flex-shrink:0;text-decoration:none;cursor:pointer;border:1px solid transparent;transition:transform .35s cubic-bezier(.3,1.5,.5,1),background-color .22s,color .22s,border-color .22s,box-shadow .25s}" +
+  "@media (min-width:640px){.smh-btn{padding:0 24px}}" +
   ".smh-btn:active{transform:scale(.97)}" +
   ".smh-btn:focus-visible{outline:2px solid var(--smh-text);outline-offset:3px}" +
   ".smh-primary{background:var(--smh-btn-bg);color:var(--smh-btn-fg);border-color:color-mix(in oklab,var(--smh-text) 14%,transparent);box-shadow:0 16px 36px -18px color-mix(in oklab,var(--smh-text) 35%,transparent)}" +
@@ -480,7 +489,8 @@ export function SilkMeshShaderHero({
       }
     };
 
-    const onEnter = () => {
+    const onEnter = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
       const r = cv.getBoundingClientRect();
       size.left = r.left;
       size.top = r.top;
@@ -488,6 +498,7 @@ export function SilkMeshShaderHero({
     };
 
     const onMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
       const [x, y] = toShader(
         e.clientX - size.left,
         e.clientY - size.top,

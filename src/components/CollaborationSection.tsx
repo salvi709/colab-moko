@@ -61,14 +61,14 @@ export function CollaborationSection() {
       ref={sectionRef}
       id="collaboration"
       data-surface-tone="light"
-      className="max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl py-section-gap border-b border-[#111111]/[0.07] overflow-hidden"
+      className="max-w-[1440px] mx-auto px-4 sm:px-unit-lg lg:px-unit-2xl py-14 sm:py-20 lg:py-section-gap border-b border-[#111111]/[0.07] overflow-hidden"
     >
-      <div className="grid grid-cols-12 gap-unit-xl items-center">
+      <div className="grid grid-cols-12 gap-8 sm:gap-unit-xl items-center">
         <div className="col-span-12 lg:col-span-6">
-          <div className="rounded-[28px] rounded-tl-[68px] rounded-br-[68px] bg-white p-3.5 border border-[#111111]/[0.08] editorial-shadow-soft">
+          <div className="rounded-[24px] rounded-tl-[44px] rounded-br-[44px] sm:rounded-[28px] sm:rounded-tl-[68px] sm:rounded-br-[68px] bg-white p-2.5 sm:p-3.5 border border-[#111111]/[0.08] editorial-shadow-soft">
             <div
               ref={mediaClipRef}
-              className="overflow-hidden aspect-[4/3] rounded-[20px] rounded-tl-[56px] rounded-br-[56px] bg-[#EFEFED] will-change-transform"
+              className="overflow-hidden aspect-[4/3] rounded-[18px] rounded-tl-[36px] rounded-br-[36px] sm:rounded-[20px] sm:rounded-tl-[56px] sm:rounded-br-[56px] bg-[#EFEFED] will-change-transform"
             >
               <StudioImage
                 src={COLLABORATION_MEDIA.imageUrl}
@@ -83,7 +83,7 @@ export function CollaborationSection() {
 
         <div
           ref={copyColRef}
-          className="col-span-12 lg:col-span-5 lg:col-start-8 flex flex-col gap-unit-lg"
+          className="col-span-12 lg:col-span-5 lg:col-start-8 flex flex-col gap-5 sm:gap-unit-lg"
         >
           <div className="flex items-center justify-between gap-4">
             <span className="font-mono text-mono-sm text-[#0F766E] uppercase">

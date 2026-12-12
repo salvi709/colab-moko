@@ -417,8 +417,9 @@ export function rdfElevation(
 const RDF_CSS = `
 .rdf-root {
   position: relative; display: grid; width: 100%; overflow: hidden; isolation: isolate;
+  min-height: var(--rdf-root-min-h);
   background: var(--rdf-paper); color: var(--rdf-ink); font-family: var(--rdf-sans);
-  -webkit-font-smoothing: antialiased; --rdf-pad: clamp(24px, 3.2vw, 48px);
+  -webkit-font-smoothing: antialiased; --rdf-pad: clamp(16px, 3.2vw, 48px);
 }
 .rdf-frame {
   position: relative; display: grid; grid-template-rows: auto auto minmax(var(--rdf-scene-min), 1fr);
@@ -462,7 +463,7 @@ const RDF_CSS = `
 }
 .rdf-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 11px; }
 .rdf-link {
-  position: relative; display: inline-flex; align-items: center; gap: 8px;
+  position: relative; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; overflow-wrap: anywhere;
   color: var(--rdf-ink); text-decoration: none; font-size: 14.5px; font-weight: 500; line-height: 1.35; letter-spacing: -.005em;
   transition: color .3s ease, transform .5s cubic-bezier(.2,.7,.1,1);
 }
@@ -517,10 +518,16 @@ const RDF_CSS = `
 .rdf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 760px) {
-  .rdf-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 36px; }
-  .rdf-brand { grid-column: 1 / -1; }
-  .rdf-bar { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .rdf-scene { margin-top: -36px; }
+  .rdf-root { min-height: 0; --rdf-scene-min: 190px; }
+  .rdf-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 18px; padding: 36px var(--rdf-pad) 24px; }
+  .rdf-brand { grid-column: 1 / -1; gap: 14px; }
+  .rdf-col:last-child { grid-column: 1 / -1; }
+  .rdf-col h3 { margin: 0 0 10px; }
+  .rdf-col ul { gap: 2px; }
+  .rdf-link { min-height: 40px; }
+  .rdf-bar { flex-direction: column; align-items: flex-start; gap: 8px; padding-bottom: 12px; }
+  .rdf-credit { min-height: 36px; display: inline-flex; align-items: center; flex-wrap: wrap; }
+  .rdf-scene { margin-top: -20px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .rdf-r, .rdf-link, .rdf-link::before, .rdf-social a, .rdf-mark rect { transition: none; }
@@ -674,7 +681,8 @@ export function RidgelineDitherFooter({
 
     const layout = () => {
       const rect = scene.getBoundingClientRect();
-      p = Math.max(1, Math.round(pixel));
+      const basePixel = Math.max(1, Math.round(pixel));
+      p = rect.width < 640 ? Math.max(3, basePixel) : basePixel;
       cols = Math.max(8, Math.ceil(rect.width / p));
       rows = Math.max(8, Math.ceil(rect.height / p));
       canvas.width = cols;
@@ -883,7 +891,8 @@ export function RidgelineDitherFooter({
         raf = requestAnimationFrame(loop);
         return;
       }
-      if (busy() || now - lastDraw > 32) {
+      const idleInterval = cols < 240 ? 48 : 32;
+      if (busy() || now - lastDraw > idleInterval) {
         draw(now);
         lastDraw = now;
       }
@@ -896,6 +905,7 @@ export function RidgelineDitherFooter({
     };
 
     const onMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
       const o = opts.current;
       if (!o.interactive && !o.altimeter) return;
       const b = root.getBoundingClientRect();
@@ -973,7 +983,7 @@ export function RidgelineDitherFooter({
       }
       style={
         {
-          minHeight: height,
+          "--rdf-root-min-h": height,
           "--rdf-scene-min": sceneMinHeight,
           "--rdf-paper": colors.paper,
           "--rdf-ink": colors.ink,
@@ -995,12 +1005,13 @@ export function RidgelineDitherFooter({
         <div className="rdf-top">
           <div className="rdf-brand">
             <a
-              className="rdf-logo rdf-r"
+              className="rdf-logo rdf-r group"
               style={{ "--d": 140 } as React.CSSProperties}
               href={brandHref}
+              aria-label={name || "Moko Studio"}
             >
               {logo ?? <RidgeMark />}
-              <span>{name}</span>
+              {name ? <span>{name}</span> : null}
             </a>
             {tagline !== "" ? (
               <p
@@ -1046,22 +1057,30 @@ export function RidgelineDitherFooter({
                 {col.title}
               </h3>
               <ul>
-                {col.links.map((l, li) => (
-                  <li
-                    key={l.label}
-                    className="rdf-r"
-                    style={
-                      { "--d": 330 + ci * 110 + li * 55 } as React.CSSProperties
-                    }
-                  >
-                    <a className="rdf-link" href={l.href || "#"}>
-                      {l.label}
-                      {l.badge ? (
-                        <span className="rdf-badge">{l.badge}</span>
-                      ) : null}
-                    </a>
-                  </li>
-                ))}
+                {col.links.map((l, li) => {
+                  const isExternal = /^https?:\/\//i.test(l.href || "");
+                  return (
+                    <li
+                      key={l.label}
+                      className="rdf-r"
+                      style={
+                        { "--d": 330 + ci * 110 + li * 55 } as React.CSSProperties
+                      }
+                    >
+                      <a
+                        className="rdf-link"
+                        href={l.href || "#"}
+                        target={isExternal ? "_blank" : undefined}
+                        rel={isExternal ? "noopener noreferrer" : undefined}
+                      >
+                        {l.label}
+                        {l.badge ? (
+                          <span className="rdf-badge">{l.badge}</span>
+                        ) : null}
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             </nav>
           ))}

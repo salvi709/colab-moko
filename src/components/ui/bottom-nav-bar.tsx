@@ -121,11 +121,7 @@ export function BottomNavBar({
                 aria-hidden="true"
                 className={cn(
                   'shrink-0 transition-colors duration-200',
-                  isActive
-                    ? isDark
-                      ? 'text-[#E11D48]'
-                      : 'text-[#FB7185]'
-                    : 'text-current'
+                  isActive ? 'text-[#E11D48]' : 'text-current'
                 )}
               />
 

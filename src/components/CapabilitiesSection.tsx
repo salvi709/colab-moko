@@ -70,9 +70,9 @@ export function CapabilitiesSection({ onFocusService }: CapabilitiesSectionProps
       ref={sectionRef}
       id="capabilities"
       data-surface-tone="light"
-      className="max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl py-section-gap border-b border-[#111111]/[0.07]"
+      className="max-w-[1440px] mx-auto px-4 sm:px-unit-lg lg:px-unit-2xl py-14 sm:py-20 lg:py-section-gap border-b border-[#111111]/[0.07] overflow-hidden"
     >
-      <div className="grid grid-cols-12 gap-unit-xl items-start">
+      <div className="grid grid-cols-12 gap-8 sm:gap-unit-xl items-start">
         <div className="col-span-12 lg:col-span-5 flex flex-col gap-unit-md">
           <span className="font-mono text-mono-sm text-[#0F766E] uppercase">
             [05 — OUR CAPABILITIES]
@@ -86,16 +86,16 @@ export function CapabilitiesSection({ onFocusService }: CapabilitiesSectionProps
               ecosystem.
             </span>
           </h2>
-          <p className="font-body text-body-lg text-[#737373] text-pretty max-w-prose">
+          <p className="font-body text-body-md sm:text-body-lg text-[#737373] text-pretty max-w-prose">
             None of our disciplines operate in isolation. Branding informs interface rhythm; motion shapes how a web layout breathes.
           </p>
         </div>
 
         <div
           ref={matrixRef}
-          className="col-span-12 lg:col-span-7 rounded-[24px] bg-white border border-[#111111]/[0.08] p-6 sm:p-8 tactile-surface"
+          className="col-span-12 lg:col-span-7 rounded-[24px] bg-white border border-[#111111]/[0.08] p-4 sm:p-8 tactile-surface overflow-hidden"
         >
-          <div className="flex flex-wrap items-center justify-between gap-unit-sm pb-4 border-b border-[#111111]/[0.08] mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-unit-sm pb-4 border-b border-[#111111]/[0.08] mb-3 sm:mb-4">
             <span className="font-mono text-mono-sm text-[#111111] uppercase">
               SYSTEM CONVERGENCE
             </span>
@@ -116,16 +116,21 @@ export function CapabilitiesSection({ onFocusService }: CapabilitiesSectionProps
                     setSelectedId(row.id);
                     onFocusService(row.relatedServiceId);
                   }}
-                  className={`grid grid-cols-12 items-center gap-4 py-3.5 px-4 rounded-xl text-left transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111] ${
+                  className={`flex flex-col gap-2.5 sm:grid sm:grid-cols-12 sm:items-center sm:gap-4 py-3.5 px-3.5 sm:px-4 min-h-[48px] rounded-xl text-left transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111] ${
                     isSelected
                       ? 'bg-[#FAFAF9] shadow-xs ring-1 ring-[#111111]/[0.06]'
                       : 'hover:bg-[#FAFAF9]/65'
                   }`}
                 >
-                  <span className="col-span-5 sm:col-span-4 font-headline text-title-lg text-[#111111]">
-                    {row.discipline}
-                  </span>
-                  <div className="col-span-3 sm:col-span-4 h-[2px] rounded-full relative overflow-visible">
+                  <div className="flex items-baseline justify-between gap-3 w-full sm:contents">
+                    <span className="sm:col-span-4 sm:order-1 font-headline text-base sm:text-title-lg text-[#111111]">
+                      {row.discipline}
+                    </span>
+                    <span className="sm:col-span-4 sm:order-3 font-mono text-[10px] sm:text-mono-sm text-[#737373] text-right uppercase shrink-0">
+                      {row.role}
+                    </span>
+                  </div>
+                  <div className="w-full sm:col-span-4 sm:order-2 h-[2px] rounded-full relative overflow-visible">
                     <div
                       data-cap-track
                       className="absolute inset-0 rounded-full bg-gradient-to-r from-[#0F766E]/30 via-[#111111]/20 to-[#E11D48]/35 will-change-transform"
@@ -142,15 +147,12 @@ export function CapabilitiesSection({ onFocusService }: CapabilitiesSectionProps
                       aria-hidden="true"
                     />
                   </div>
-                  <span className="col-span-4 font-mono text-mono-sm text-[#737373] text-right uppercase">
-                    {row.role}
-                  </span>
                 </button>
               );
             })}
           </div>
 
-          <div className="mt-6 pt-5 border-t border-[#111111]/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="mt-5 sm:mt-6 pt-5 border-t border-[#111111]/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
             <p className="font-body text-body-md text-[#737373]">
               <span className="font-mono text-mono-sm text-[#E11D48] uppercase mr-2">
                 {selectedCapability.discipline}:
@@ -160,7 +162,7 @@ export function CapabilitiesSection({ onFocusService }: CapabilitiesSectionProps
             <a
               href="#services"
               onClick={() => onFocusService(selectedCapability.relatedServiceId)}
-              className="kinetic-link font-mono text-mono-sm text-[#111111] uppercase whitespace-nowrap shrink-0"
+              className="kinetic-link inline-flex items-center min-h-[40px] self-start sm:self-auto font-mono text-mono-sm text-[#111111] uppercase whitespace-nowrap shrink-0"
             >
               Inspect service →
             </a>

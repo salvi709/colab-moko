@@ -7,6 +7,8 @@ interface StudioImageProps {
   className?: string;
   tone?: 'warm' | 'teal' | 'rose' | 'dark';
   eager?: boolean;
+  fetchPriority?: 'high' | 'low' | 'auto';
+  sizes?: string;
   onLoad?: () => void;
 }
 
@@ -17,6 +19,8 @@ export function StudioImage({
   className = '',
   tone = 'warm',
   eager = false,
+  fetchPriority,
+  sizes,
   onLoad,
 }: StudioImageProps) {
   const [hasError, setHasError] = useState(false);
@@ -113,6 +117,8 @@ export function StudioImage({
       alt={alt}
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
+      fetchPriority={fetchPriority}
+      sizes={sizes}
       referrerPolicy="no-referrer"
       onLoad={() => onLoad?.()}
       onError={() => {

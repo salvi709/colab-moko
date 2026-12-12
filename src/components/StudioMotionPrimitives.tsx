@@ -37,7 +37,7 @@ export function ScrollProgressRule() {
     >
       <div
         ref={barRef}
-        className="h-full w-full origin-left bg-gradient-to-r from-[#E11D48] via-[#FB7185] to-[#0F766E] will-change-transform"
+        className="h-full w-full origin-left bg-gradient-to-r from-[#E11D48] via-[#E11D48] to-[#0F766E] will-change-transform"
         style={{ transform: 'scaleX(0)' }}
       />
     </div>
@@ -86,7 +86,7 @@ export function CircularStamp({
   }, []);
 
   const strokeColor = tone === 'dark' ? '#FAFAF9' : '#111111';
-  const accentColor = tone === 'dark' ? '#FB7185' : '#E11D48';
+  const accentColor = '#E11D48';
 
   return (
     <div
@@ -156,7 +156,7 @@ export function FloatingStudioMarker({
   variant = 'crosshair',
 }: FloatingStudioMarkerProps) {
   const fg = tone === 'dark' ? 'text-[#FAFAF9]/55' : 'text-[#111111]/55';
-  const stroke = tone === 'dark' ? '#FB7185' : '#0F766E';
+  const stroke = tone === 'dark' ? '#E11D48' : '#0F766E';
   const lineBg = tone === 'dark' ? 'bg-white/20' : 'bg-[#111111]/18';
 
   return (

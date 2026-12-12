@@ -104,8 +104,9 @@ export function HeroSection({ onInspectHeroMedia }: HeroSectionProps) {
     e.preventDefault();
     const workSection = document.getElementById('work');
     if (workSection) {
+      const headerOffset = window.innerWidth < 640 ? 64 : 80;
       const top =
-        workSection.getBoundingClientRect().top + window.scrollY - 80;
+        workSection.getBoundingClientRect().top + window.scrollY - headerOffset;
       window.scrollTo({
         top: Math.max(0, top),
         behavior: prefersReducedMotion() ? 'auto' : 'smooth',
@@ -157,7 +158,7 @@ export function HeroSection({ onInspectHeroMedia }: HeroSectionProps) {
         <div
           ref={bgWordRef}
           aria-hidden="true"
-          className="pointer-events-none select-none absolute -bottom-7 left-0 right-0 z-[1] font-display text-[clamp(5.5rem,17vw,15rem)] font-bold leading-none tracking-[-0.04em] text-[#FAFAF9]/[0.035] whitespace-nowrap will-change-transform"
+          className="pointer-events-none select-none absolute -bottom-3 sm:-bottom-7 left-0 right-0 z-[1] font-display text-[clamp(3.25rem,16vw,15rem)] sm:text-[clamp(5.5rem,17vw,15rem)] font-bold leading-none tracking-[-0.04em] text-[#FAFAF9]/[0.035] whitespace-nowrap will-change-transform"
         >
           SYSTEMS · FORM · RHYTHM
         </div>

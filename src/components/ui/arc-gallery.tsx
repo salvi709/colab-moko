@@ -137,7 +137,7 @@ function drawFallbackPlate(
   const palettes = [
     ["#111111", "#E11D48", "#FAFAF9"],
     ["#181817", "#0F766E", "#FAFAF9"],
-    ["#1C1C1B", "#FB7185", "#FAFAF9"],
+    ["#1C1C1B", "#E11D48", "#FAFAF9"],
     ["#0F766E", "#E11D48", "#FAFAF9"],
   ];
   const [bg, accent, fg] = palettes[index % palettes.length];

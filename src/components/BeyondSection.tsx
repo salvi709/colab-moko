@@ -100,25 +100,33 @@ export function BeyondSection({ onInspectSpatialStudy }: BeyondSectionProps) {
       ref={sectionRef}
       id="beyond"
       data-surface-tone="dark"
-      className="relative bg-[#111111] text-[#FAFAF9] py-section-gap-lg overflow-hidden"
+      className="relative bg-[#111111] text-[#FAFAF9] py-16 sm:py-24 lg:py-section-gap-lg overflow-hidden"
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/3 w-[520px] h-[520px] rounded-full bg-[#0F766E]/[0.11] blur-[140px]"
+        className="pointer-events-none absolute -top-24 left-1/3 w-[400px] h-[400px] sm:w-[560px] sm:h-[560px] rounded-full"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(15, 118, 110, 0.16) 0%, rgba(15, 118, 110, 0.04) 45%, transparent 72%)',
+        }}
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-24 right-0 w-[440px] h-[440px] rounded-full bg-[#E11D48]/[0.1] blur-[140px]"
+        className="pointer-events-none absolute -bottom-24 right-0 w-[360px] h-[360px] sm:w-[500px] sm:h-[500px] rounded-full"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(225, 29, 72, 0.14) 0%, rgba(225, 29, 72, 0.04) 45%, transparent 72%)',
+        }}
       />
 
-      <div className="relative max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl">
-        <div className="grid grid-cols-12 gap-unit-xl items-center">
+      <div className="relative max-w-[1440px] mx-auto px-4 sm:px-unit-lg lg:px-unit-2xl">
+        <div className="grid grid-cols-12 gap-8 sm:gap-unit-xl items-center">
           <div
             ref={copyColRef}
-            className="col-span-12 lg:col-span-5 flex flex-col gap-unit-lg z-10"
+            className="col-span-12 lg:col-span-5 flex flex-col gap-6 sm:gap-unit-lg z-10"
           >
             <div className="flex items-center justify-between gap-4">
-              <span className="font-mono text-mono-sm text-[#FB7185] uppercase">
+              <span className="font-mono text-mono-sm text-[#E11D48] uppercase">
                 [07 — BEYOND THE PIXELS]
               </span>
               <FloatingStudioMarker
@@ -137,7 +145,7 @@ export function BeyondSection({ onInspectSpatialStudy }: BeyondSectionProps) {
                 motion.
               </span>
             </h2>
-            <p className="font-body text-body-lg text-[#D4D4D0] text-pretty">
+            <p className="font-body text-body-md sm:text-body-lg text-[#D4D4D0] text-pretty">
               We treat every digital surface as a spatial medium—exploring depth, optical tension, and tactile micro-physics so an interface feels alive without ever overwhelming the message.
             </p>
             <div className="flex items-center gap-unit-lg pt-unit-md border-t border-white/12">
@@ -160,14 +168,14 @@ export function BeyondSection({ onInspectSpatialStudy }: BeyondSectionProps) {
             </div>
 
             <TiltStage>
-              <div className="relative rounded-[26px] border border-white/12 p-4 sm:p-5 bg-[#1B1B1A] tactile-navy">
+              <div className="relative rounded-[22px] sm:rounded-[26px] border border-white/12 p-3 sm:p-5 bg-[#1B1B1A] tactile-navy">
                 <button
                   ref={mediaClipRef}
                   type="button"
                   onClick={onInspectSpatialStudy}
                   data-studio-cursor="Inspect plate"
                   aria-label="Inspect spatial study plate in full view"
-                  className="relative block w-full overflow-hidden aspect-[16/9] rounded-tl-[16px] rounded-tr-[48px] rounded-bl-[48px] rounded-br-[16px] cursor-pointer group focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E11D48] will-change-transform"
+                  className="relative block w-full overflow-hidden aspect-[16/9] rounded-tl-[12px] rounded-tr-[32px] rounded-bl-[32px] rounded-br-[12px] sm:rounded-tl-[16px] sm:rounded-tr-[48px] sm:rounded-bl-[48px] sm:rounded-br-[16px] cursor-pointer group focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E11D48] will-change-transform"
                 >
                   <div ref={mediaInnerRef} className="w-full h-full will-change-transform">
                     <StudioImage
@@ -180,13 +188,13 @@ export function BeyondSection({ onInspectSpatialStudy }: BeyondSectionProps) {
                   </div>
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111111]/45 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111111]/45 via-transparent to-transparent opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300"
                   />
-                  <span className="pointer-events-none absolute bottom-4 right-5 rounded-full bg-[#111111]/85 backdrop-blur-md text-[#FAFAF9] font-mono text-[11px] uppercase tracking-wider px-3.5 py-1.5 opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300">
+                  <span className="pointer-events-none absolute bottom-3 right-3 sm:bottom-4 sm:right-5 rounded-full bg-[#111111]/85 backdrop-blur-md text-[#FAFAF9] font-mono text-[10px] sm:text-[11px] uppercase tracking-wider px-3 py-1 sm:px-3.5 sm:py-1.5 opacity-100 sm:opacity-0 sm:translate-y-1 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 transition-all duration-300">
                     Inspect plate
                   </span>
                 </button>
-                <div className="flex items-center justify-between pt-4 px-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 sm:pt-4 px-1">
                   <span className="font-mono text-mono-sm text-[#D4D4D0] uppercase">
                     {BEYOND_MEDIA.caption}
                   </span>

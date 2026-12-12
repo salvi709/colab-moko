@@ -16,10 +16,38 @@ import {
   AlertCircle,
   MessageSquareMore,
   CheckCircle2,
+  Phone,
+  Mail,
 } from 'lucide-react';
 import { Magnetic } from './Magnetic';
 import { FloatingStudioMarker } from './StudioMotionPrimitives';
 import { gsap } from '../lib/gsap';
+import { useStudioContactConfig } from '../lib/contactConfig';
+
+function WhatsAppIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M20.5 11.7a8.5 8.5 0 0 1-12.4 7.5L3.5 20.5l1.3-4.5a8.5 8.5 0 1 1 15.7-4.3Z" />
+      <path d="M9.3 8.8c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.1s.9 2.5 1.1 2.7c.1.2 1.8 2.8 4.4 3.8 2.2.9 2.6.7 3.1.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2-.1-.1-.2-.2-.5-.3l-1.5-.7c-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1-.2-.1-1-.4-1.9-1.2-.7-.6-1.2-1.4-1.3-1.6-.1-.2 0-.4.1-.5l.5-.6c.1-.1.2-.3.2-.4 0-.1 0-.3-.1-.4l-.6-1.6Z" />
+    </svg>
+  );
+}
+
+function createClientInquiryId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `moko_${crypto.randomUUID()}`;
+  }
+  return `moko_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+}
 
 interface ContactSectionProps {
   preselectedDiscipline?: string | null;
@@ -44,8 +72,8 @@ interface InquiryOptionItem {
 
 const INQUIRY_OPTION_ITEMS: InquiryOptionItem[] = [
   {
-    value: 'Web Development',
-    label: 'Web Development',
+    value: 'Website Development',
+    label: 'Website Development',
     description: 'Custom sites, React apps & interactive motion',
   },
   {
@@ -54,33 +82,58 @@ const INQUIRY_OPTION_ITEMS: InquiryOptionItem[] = [
     description: 'Product interfaces, design systems & prototypes',
   },
   {
-    value: 'Branding',
-    label: 'Branding',
-    description: 'Visual identity, wordmarks & brand guidelines',
+    value: 'Branding & Graphic Design',
+    label: 'Branding & Graphic Design',
+    description: 'Visual identity, wordmarks, editorial print & campaign assets',
   },
   {
-    value: 'Graphic Design',
-    label: 'Graphic Design',
-    description: 'Editorial print, posters & campaign assets',
+    value: 'Video Editing & Motion Graphics',
+    label: 'Video Editing & Motion Graphics',
+    description: 'Kinetic films, reels, pacing & post-production',
   },
   {
-    value: 'Video Editing',
-    label: 'Video Editing',
-    description: 'Kinetic films, reels & post-production',
+    value: 'Creative Direction',
+    label: 'Creative Direction',
+    description: 'Concept art direction, visual strategy & launch stewardship',
   },
   {
-    value: 'Full Studio Collaboration',
-    label: 'Full Studio Collaboration',
-    description: 'End-to-end web, brand & visual direction',
+    value: 'Multiple Services',
+    label: 'Multiple Services',
+    description: 'End-to-end web, brand, motion & design collaboration',
+  },
+  {
+    value: 'Other',
+    label: 'Other',
+    description: 'Custom creative scope or studio partnership inquiry',
   },
 ];
+
+const DISCIPLINE_NORMALIZATION_MAP: Record<string, string> = {
+  'Web Development': 'Website Development',
+  'Website Development': 'Website Development',
+  'UI/UX Design': 'UI/UX Design',
+  Branding: 'Branding & Graphic Design',
+  'Graphic Design': 'Branding & Graphic Design',
+  'Branding & Graphic Design': 'Branding & Graphic Design',
+  'Video Editing': 'Video Editing & Motion Graphics',
+  'Video Editing & Motion Graphics': 'Video Editing & Motion Graphics',
+  'Creative Direction': 'Creative Direction',
+  'Full Studio Collaboration': 'Multiple Services',
+  'Multiple Services': 'Multiple Services',
+  Other: 'Other',
+};
+
+function normalizePreselectedService(discipline?: string | null): string {
+  if (!discipline) return '';
+  return DISCIPLINE_NORMALIZATION_MAP[discipline] ?? '';
+}
 
 const STUDIO_COMMITMENTS = [
   {
     index: '01',
     title: 'Direct Co-Founder Review',
     detail: 'Every brief is read personally by Prajwal & Sarthak—never routed through account layers.',
-    accent: 'text-[#FB7185]',
+    accent: 'text-[#E11D48]',
   },
   {
     index: '02',
@@ -92,9 +145,11 @@ const STUDIO_COMMITMENTS = [
     index: '03',
     title: 'Tailored Scope & Timeline',
     detail: 'Receive transparent deliverables and milestones shaped around your goals.',
-    accent: 'text-[#FB7185]',
+    accent: 'text-[#E11D48]',
   },
 ] as const;
+
+const CLIENT_REQUEST_TIMEOUT_MS = 25_000;
 
 interface InquiryTypeSelectProps {
   value: string;
@@ -188,7 +243,7 @@ function InquiryTypeSelect({ value, disabled = false, onChange }: InquiryTypeSel
   return (
     <div ref={containerRef} className="relative flex flex-col gap-2">
       <span id={labelId} className="font-mono text-mono-sm text-[#111111] uppercase">
-        Inquiry type
+        Service required *
       </span>
 
       <button
@@ -196,20 +251,21 @@ function InquiryTypeSelect({ value, disabled = false, onChange }: InquiryTypeSel
         type="button"
         role="combobox"
         aria-labelledby={labelId}
+        aria-required="true"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         aria-controls={listboxId}
         disabled={disabled}
         onClick={() => setIsOpen((prev) => !prev)}
         onKeyDown={handleTriggerKeyDown}
-        className={`w-full rounded-2xl px-4 py-3 text-left flex items-center justify-between gap-3 border font-body text-body-md transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+        className={`w-full min-h-[48px] rounded-2xl px-4 py-3 text-left flex items-center justify-between gap-3 border font-body text-[16px] sm:text-body-md transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
           isOpen
             ? 'bg-white border-[#E11D48] ring-4 ring-[#E11D48]/12 text-[#111111]'
             : 'bg-[#FAFAF9] border-[#111111]/12 hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12'
         }`}
       >
         <span className={`truncate ${selectedOption ? 'text-[#111111]' : 'text-[#737373]/80'}`}>
-          {selectedOption ? selectedOption.label : 'Choose the closest fit'}
+          {selectedOption ? selectedOption.label : 'Select a service'}
         </span>
         <ChevronDown
           className={`w-4 h-4 shrink-0 text-[#737373] transition-transform duration-200 ${
@@ -224,20 +280,8 @@ function InquiryTypeSelect({ value, disabled = false, onChange }: InquiryTypeSel
           id={listboxId}
           role="listbox"
           aria-labelledby={labelId}
-          className="absolute left-0 right-0 top-[calc(100%+8px)] z-30 rounded-[24px] bg-white/95 backdrop-blur-xl border border-[#111111]/10 shadow-[0_24px_48px_-14px_rgba(17,17,17,0.22)] p-2 flex flex-col gap-1"
+          className="absolute left-0 right-0 top-[calc(100%+8px)] z-30 max-h-[min(340px,48dvh)] overflow-y-auto overscroll-contain rounded-[24px] bg-white/95 backdrop-blur-xl border border-[#111111]/10 shadow-[0_24px_48px_-14px_rgba(17,17,17,0.22)] p-2 flex flex-col gap-1"
         >
-          {value && (
-            <button
-              type="button"
-              role="option"
-              aria-selected={false}
-              onClick={() => commitSelection('')}
-              className="w-full text-left px-3.5 py-2 rounded-2xl text-xs font-mono uppercase tracking-[0.12em] text-[#737373] hover:text-[#111111] hover:bg-[#F4F4F1] transition-colors cursor-pointer"
-            >
-              Clear selection
-            </button>
-          )}
-
           {INQUIRY_OPTION_ITEMS.map((option, index) => {
             const isSelected = option.value === value;
             const isHighlighted = index === highlightedIndex;
@@ -250,7 +294,7 @@ function InquiryTypeSelect({ value, disabled = false, onChange }: InquiryTypeSel
                 aria-selected={isSelected}
                 onMouseEnter={() => setHighlightedIndex(index)}
                 onClick={() => commitSelection(option.value)}
-                className={`w-full text-left px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 transition-all duration-150 cursor-pointer ${
+                className={`w-full min-h-[44px] text-left px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 transition-all duration-150 cursor-pointer ${
                   isSelected
                     ? 'bg-[#111111] text-[#FAFAF9] shadow-xs'
                     : isHighlighted
@@ -271,7 +315,7 @@ function InquiryTypeSelect({ value, disabled = false, onChange }: InquiryTypeSel
                   </span>
                 </div>
                 {isSelected && (
-                  <Check className="w-4 h-4 shrink-0 text-[#FB7185]" aria-hidden="true" />
+                  <Check className="w-4 h-4 shrink-0 text-[#E11D48]" aria-hidden="true" />
                 )}
               </button>
             );
@@ -282,17 +326,17 @@ function InquiryTypeSelect({ value, disabled = false, onChange }: InquiryTypeSel
   );
 }
 
-function validatePhoneInput(rawPhone: string): string | null {
+function validateOptionalPhoneInput(rawPhone: string): string | null {
   const cleaned = rawPhone.trim();
   if (!cleaned) {
-    return 'Please enter your phone number.';
+    return null;
   }
   if (!/^[+\d\s().-]+$/.test(cleaned)) {
     return 'Please enter a valid phone number using digits and standard symbols.';
   }
   const digits = cleaned.replace(/\D/g, '');
   if (digits.length < 7 || digits.length > 16) {
-    return 'Please enter a complete phone number (7 to 16 digits).';
+    return 'If provided, please enter a complete phone number (7 to 16 digits).';
   }
   return null;
 }
@@ -301,25 +345,39 @@ export function ContactSection({
   preselectedDiscipline,
   openComposerSignal = 0,
 }: ContactSectionProps) {
+  const contactConfig = useStudioContactConfig();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [inquiryType, setInquiryType] = useState('');
+  const [budget, setBudget] = useState('');
+  const [timeline, setTimeline] = useState('');
   const [message, setMessage] = useState('');
+  const [website, setWebsite] = useState('');
   const [error, setError] = useState('');
   const [retryableError, setRetryableError] = useState(false);
-  const [phase, setPhase] = useState<'idle' | 'validating' | 'submitting'>('idle');
+  const [phase, setPhase] = useState<'idle' | 'submitting'>('idle');
   const [validationFeedback, setValidationFeedback] = useState<ValidationFeedback | null>(null);
   const [submittedRecord, setSubmittedRecord] = useState<{
+    inquiryId: string;
     category: string;
-    sheetsConfigured: boolean;
+    phone: string;
+    budget: string;
+    timeline: string;
   } | null>(null);
 
+  const pendingInquiryIdRef = useRef<string | null>(null);
+  const inFlightSubmitRef = useRef(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
   const messageInputRef = useRef<HTMLTextAreaElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const leftColRef = useRef<HTMLDivElement>(null);
   const formCardRef = useRef<HTMLDivElement>(null);
+
+  const clearPendingInquiryId = () => {
+    pendingInquiryIdRef.current = null;
+  };
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -370,10 +428,12 @@ export function ContactSection({
   }, []);
 
   useEffect(() => {
-    if (preselectedDiscipline) {
-      setInquiryType(preselectedDiscipline);
+    const normalized = normalizePreselectedService(preselectedDiscipline);
+    if (normalized) {
+      setInquiryType(normalized);
       setSubmittedRecord(null);
       setValidationFeedback(null);
+      clearPendingInquiryId();
     }
   }, [preselectedDiscipline]);
 
@@ -389,7 +449,9 @@ export function ContactSection({
 
   const isBusy = phase !== 'idle';
 
-  const runValidationAndSubmit = async () => {
+  const runUnifiedSubmit = async () => {
+    if (inFlightSubmitRef.current) return;
+
     setError('');
     setRetryableError(false);
     setValidationFeedback(null);
@@ -397,6 +459,8 @@ export function ContactSection({
     const trimmedName = fullName.trim();
     const trimmedEmail = email.trim();
     const trimmedPhone = phone.trim();
+    const trimmedBudget = budget.trim();
+    const trimmedTimeline = timeline.trim();
     const trimmedMessage = message.trim();
 
     if (trimmedName.length < 2) {
@@ -405,131 +469,158 @@ export function ContactSection({
       return;
     }
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const emailRegex = /^[^\s@<>"'\r\n]+@[^\s@<>"'\r\n]+\.[^\s@<>"'\r\n]{2,}$/;
     if (!emailRegex.test(trimmedEmail)) {
       setError('Please provide a valid email address.');
+      emailInputRef.current?.focus();
       return;
     }
 
-    const phoneError = validatePhoneInput(trimmedPhone);
+    const phoneError = validateOptionalPhoneInput(trimmedPhone);
     if (phoneError) {
       setError(phoneError);
       return;
     }
 
+    if (!inquiryType) {
+      setError('Please select the service you are interested in.');
+      return;
+    }
+
     if (trimmedMessage.length < 2) {
-      setError('Please share a few details about your project or inquiry.');
+      setError('Please share details about your project or inquiry.');
       messageInputRef.current?.focus();
       return;
     }
 
-    setPhase('validating');
+    // Reuse the same inquiryId across retries so an already-delivered email is never sent twice
+    const inquiryId = pendingInquiryIdRef.current ?? createClientInquiryId();
+    pendingInquiryIdRef.current = inquiryId;
+
+    inFlightSubmitRef.current = true;
+    setPhase('submitting');
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), CLIENT_REQUEST_TIMEOUT_MS);
 
     try {
-      // Step 1: Validate ONLY inquiry context via LLM (no unnecessary PII sent)
-      const validateRes = await fetch('/api/inquiries/validate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          inquiryType,
-          message: trimmedMessage,
-        }),
-      });
-
-      const validateData = (await validateRes.json().catch(() => null)) as
-        | { ok?: boolean; validation?: ValidationFeedback; error?: string; retryable?: boolean }
-        | null;
-
-      if (!validateRes.ok || !validateData?.validation) {
-        setError(
-          validateData?.error ||
-            'Unable to verify your inquiry right now. Please try again in a moment.'
-        );
-        setRetryableError(validateData?.retryable ?? true);
-        setPhase('idle');
-        return;
-      }
-
-      const result = validateData.validation;
-      setValidationFeedback(result);
-
-      if (result.status !== 'ACCEPT') {
-        setPhase('idle');
-        if (result.status === 'CLARIFICATION_REQUIRED') {
-          messageInputRef.current?.focus();
-        }
-        return;
-      }
-
-      // Step 2: Accepted — show brief "Looks good!" feedback and submit to server (which revalidates before saving)
-      setPhase('submitting');
-      await new Promise((resolve) => window.setTimeout(resolve, 420));
-
       const submitRes = await fetch('/api/inquiries', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        signal: controller.signal,
         body: JSON.stringify({
+          inquiryId,
           fullName: trimmedName,
           email: trimmedEmail,
           phone: trimmedPhone,
           inquiryType,
+          budget: trimmedBudget,
+          timeline: trimmedTimeline,
           message: trimmedMessage,
+          website,
         }),
       });
 
-      const submitData = (await submitRes.json().catch(() => null)) as
-        | {
-            ok?: boolean;
-            saved?: boolean;
-            sheetsConfigured?: boolean;
-            validation?: ValidationFeedback;
-            error?: string;
-            retryable?: boolean;
-          }
-        | null;
+      interface InquirySubmitResponse {
+        ok?: boolean;
+        saved?: boolean;
+        delivered?: boolean;
+        inquiryId?: string;
+        validation?: ValidationFeedback;
+        error?: string;
+        retryable?: boolean;
+      }
 
-      if (!submitRes.ok || !submitData?.ok || !submitData.saved) {
+      const contentType = submitRes.headers.get('content-type') || '';
+      const rawText = await submitRes.text();
+      const looksLikeHtml =
+        contentType.includes('text/html') || /^\s*(?:<!doctype|<html)\b/i.test(rawText);
+
+      let submitData: InquirySubmitResponse | null = null;
+      if (rawText && !looksLikeHtml) {
+        try {
+          submitData = JSON.parse(rawText) as InquirySubmitResponse | null;
+        } catch {
+          submitData = null;
+        }
+      }
+
+      if (submitData?.inquiryId) {
+        pendingInquiryIdRef.current = submitData.inquiryId;
+      }
+
+      const wasDelivered = Boolean(
+        submitRes.ok && submitData?.ok && (submitData.delivered ?? submitData.saved)
+      );
+
+      if (!wasDelivered) {
         if (submitData?.validation && submitData.validation.status !== 'ACCEPT') {
           setValidationFeedback(submitData.validation);
-        } else {
+          clearPendingInquiryId();
+          if (submitData.validation.status === 'CLARIFICATION_REQUIRED') {
+            messageInputRef.current?.focus();
+          }
+        } else if (submitRes.redirected || looksLikeHtml || (submitRes.ok && !submitData)) {
           setError(
-            submitData?.error ||
-              'We could not complete your submission right now. Please try again in a moment.'
+            'Your browser session or preview proxy intercepted this request before it reached the studio server. Please refresh the page (or open the app in a new tab) and click Retry—your details are preserved.'
           );
-          setRetryableError(submitData?.retryable ?? true);
+          setRetryableError(true);
+        } else {
+          const fallbackMessage =
+            submitRes.status >= 502 && submitRes.status <= 504
+              ? 'The studio server could not complete delivery right now. Your details are preserved—please click Retry in a moment.'
+              : `Unable to send your inquiry (error ${submitRes.status}). Your details are preserved—please try again or contact a founder directly.`;
+          setError(submitData?.error || fallbackMessage);
+          setRetryableError(submitData?.retryable ?? submitRes.status >= 500);
         }
-        setPhase('idle');
         return;
       }
 
+      const resolvedId = submitData?.inquiryId || inquiryId;
+      clearPendingInquiryId();
       setSubmittedRecord({
-        category:
-          inquiryType || submitData.validation?.category || result.category || 'Studio Inquiry',
-        sheetsConfigured: Boolean(submitData.sheetsConfigured),
+        inquiryId: resolvedId,
+        category: inquiryType || submitData?.validation?.category || 'Studio Inquiry',
+        phone: trimmedPhone,
+        budget: trimmedBudget,
+        timeline: trimmedTimeline,
       });
-      setPhase('idle');
-    } catch {
+    } catch (err) {
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
       setError(
-        'A network issue interrupted inquiry verification. Please check your connection and try again.'
+        isTimeout
+          ? 'The request took longer than expected while verifying or sending your inquiry. Your details are preserved—please click Retry.'
+          : 'A network issue interrupted your submission. Your details are preserved—please click Retry to finish sending.'
       );
       setRetryableError(true);
+    } finally {
+      window.clearTimeout(timeoutId);
+      inFlightSubmitRef.current = false;
       setPhase('idle');
     }
   };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (isBusy) return;
-    void runValidationAndSubmit();
+    if (isBusy || inFlightSubmitRef.current) return;
+    void runUnifiedSubmit();
   };
 
   const handleReset = () => {
+    clearPendingInquiryId();
     setSubmittedRecord(null);
     setFullName('');
     setEmail('');
     setPhone('');
     setInquiryType('');
+    setBudget('');
+    setTimeline('');
     setMessage('');
+    setWebsite('');
     setError('');
     setRetryableError(false);
     setValidationFeedback(null);
@@ -541,24 +632,24 @@ export function ContactSection({
       ref={sectionRef}
       id="contact"
       data-surface-tone="dark"
-      className="relative overflow-hidden bg-[#111111] text-[#FAFAF9] py-section-gap-lg"
+      className="relative overflow-hidden bg-[#111111] text-[#FAFAF9] py-16 sm:py-24 lg:py-section-gap-lg"
     >
       {/* Ambient studio lighting */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -left-24 w-[460px] h-[460px] rounded-full bg-[#E11D48]/[0.11] blur-[140px]"
+        className="pointer-events-none absolute -top-24 -left-24 w-[460px] h-[460px] rounded-full bg-[radial-gradient(circle,rgba(225,29,72,0.14)_0%,transparent_70%)]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-24 right-0 w-[440px] h-[440px] rounded-full bg-[#0F766E]/[0.12] blur-[140px]"
+        className="pointer-events-none absolute -bottom-24 right-0 w-[440px] h-[440px] rounded-full bg-[radial-gradient(circle,rgba(15,118,110,0.15)_0%,transparent_70%)]"
       />
 
-      <div className="relative max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl">
-        <div className="grid grid-cols-12 gap-unit-xl items-start">
+      <div className="relative max-w-[1440px] mx-auto px-4 sm:px-unit-lg lg:px-unit-2xl">
+        <div className="grid grid-cols-12 gap-8 sm:gap-10 lg:gap-unit-xl items-start">
           {/* Left column: Moko Studio editorial headline & direct details */}
-          <div ref={leftColRef} className="col-span-12 lg:col-span-6 flex flex-col gap-unit-lg">
+          <div ref={leftColRef} className="col-span-12 lg:col-span-6 flex flex-col gap-6 sm:gap-unit-lg">
             <div className="flex items-center justify-between gap-4">
-              <span className="font-mono text-mono-sm text-[#FB7185] uppercase">
+              <span className="font-mono text-mono-sm text-[#E11D48] uppercase">
                 [09 — LET&apos;S CREATE SOMETHING]
               </span>
               <FloatingStudioMarker
@@ -573,7 +664,7 @@ export function ContactSection({
               Let&apos;s build something{' '}
               <span
                 style={{ fontFamily: 'var(--font-editorial-serif)' }}
-                className="italic font-semibold text-[#FB7185] text-[1.06em]"
+                className="italic font-semibold text-[#E11D48] text-[1.06em]"
               >
                 uncommon.
               </span>
@@ -605,68 +696,165 @@ export function ContactSection({
               ))}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-white/12">
-              <a
-                href="mailto:hello@mokostudio.example"
-                className="group rounded-2xl bg-white/[0.04] hover:bg-white/[0.075] border border-white/10 hover:border-[#FB7185]/40 p-5 transition-all duration-200 flex flex-col gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E11D48]"
-              >
-                <span className="font-mono text-mono-sm text-[#FB7185] uppercase">
-                  DIRECT ENQUIRY
-                </span>
-                <span className="font-headline text-title-md text-[#FAFAF9] break-all group-hover:text-white">
-                  hello@mokostudio.example
-                </span>
-              </a>
+            <div className="flex flex-col gap-3.5 pt-4 border-t border-white/12">
+              {contactConfig.email && (
+                <a
+                  href={`mailto:${contactConfig.email}`}
+                  className="group min-h-[44px] rounded-2xl bg-white/[0.04] hover:bg-white/[0.075] border border-white/10 hover:border-[#E11D48]/40 px-4 py-3.5 sm:px-5 sm:py-4 transition-all duration-200 flex items-center justify-between gap-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E11D48]"
+                >
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <span className="font-mono text-mono-sm text-[#E11D48] uppercase">
+                      DIRECT ENQUIRY
+                    </span>
+                    <span className="font-headline text-sm sm:text-title-md text-[#FAFAF9] break-words group-hover:text-white">
+                      {contactConfig.email}
+                    </span>
+                  </div>
+                  <Mail
+                    className="w-4 h-4 shrink-0 text-[#E11D48]/80 transition-transform duration-200 group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </a>
+              )}
 
-              <a
-                href="tel:+81355500194"
-                className="group rounded-2xl bg-white/[0.04] hover:bg-white/[0.075] border border-white/10 hover:border-[#5EEAD4]/40 p-5 transition-all duration-200 flex flex-col gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5EEAD4]"
-              >
-                <span className="font-mono text-mono-sm text-[#5EEAD4] uppercase">
-                  STUDIO HOURS · MON–FRI
-                </span>
-                <span className="font-mono text-mono-md text-[#FAFAF9] tabular-nums group-hover:text-white">
-                  +81 3 5550 0194
-                </span>
-              </a>
+              {/* Direct Founder WhatsApp & Call Channels (never displays placeholder numbers) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {contactConfig.founders.map((founder, idx) => {
+                  const accentText = idx === 0 ? 'text-[#E11D48]' : 'text-[#5EEAD4]';
+                  const accentHoverBorder =
+                    idx === 0 ? 'hover:border-[#E11D48]/45' : 'hover:border-[#5EEAD4]/45';
+                  const accentFocus =
+                    idx === 0
+                      ? 'focus-visible:outline-[#E11D48]'
+                      : 'focus-visible:outline-[#5EEAD4]';
+
+                  return (
+                    <div
+                      key={founder.id}
+                      className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 flex flex-col gap-3"
+                    >
+                      <div className="flex flex-col gap-0.5">
+                        <span className={`font-mono text-[11px] uppercase tracking-[0.12em] ${accentText}`}>
+                          {founder.shortLabel}
+                        </span>
+                        <span className="font-headline text-sm font-semibold text-[#FAFAF9]">
+                          {founder.name}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col gap-2">
+                        {founder.whatsappUrl ? (
+                          <a
+                            href={founder.whatsappUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`${founder.whatsappLabel} — ${founder.name}`}
+                            className={`min-h-[44px] w-full rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 ${accentHoverBorder} px-3.5 py-2.5 flex items-center gap-2.5 text-[#FAFAF9] font-body text-xs sm:text-[13px] font-medium transition-colors duration-200 focus-visible:outline focus-visible:outline-2 ${accentFocus}`}
+                          >
+                            <WhatsAppIcon className={`w-4 h-4 shrink-0 ${accentText}`} />
+                            <span className="truncate">{founder.whatsappLabel}</span>
+                          </a>
+                        ) : (
+                          <span
+                            role="link"
+                            aria-disabled="true"
+                            aria-label={`${founder.whatsappLabel} — number not configured yet`}
+                            className="min-h-[44px] w-full rounded-xl bg-white/[0.02] border border-white/[0.07] px-3.5 py-2.5 flex items-center justify-between gap-2 text-[#A3A3A0]/70 font-body text-xs sm:text-[13px] select-none cursor-not-allowed"
+                          >
+                            <span className="inline-flex items-center gap-2.5 min-w-0">
+                              <WhatsAppIcon className="w-4 h-4 shrink-0 opacity-60" />
+                              <span className="truncate">{founder.whatsappLabel}</span>
+                            </span>
+                            <span className="font-mono text-[10px] uppercase tracking-wider shrink-0 opacity-70">
+                              Soon
+                            </span>
+                          </span>
+                        )}
+
+                        {founder.telUrl ? (
+                          <a
+                            href={founder.telUrl}
+                            aria-label={`${founder.callLabel} — ${founder.name}`}
+                            className={`min-h-[44px] w-full rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 ${accentHoverBorder} px-3.5 py-2.5 flex items-center gap-2.5 text-[#FAFAF9] font-body text-xs sm:text-[13px] font-medium transition-colors duration-200 focus-visible:outline focus-visible:outline-2 ${accentFocus}`}
+                          >
+                            <Phone className={`w-4 h-4 shrink-0 ${accentText}`} aria-hidden="true" />
+                            <span className="truncate">{founder.callLabel}</span>
+                          </a>
+                        ) : (
+                          <span
+                            role="link"
+                            aria-disabled="true"
+                            aria-label={`${founder.callLabel} — number not configured yet`}
+                            className="min-h-[44px] w-full rounded-xl bg-white/[0.02] border border-white/[0.07] px-3.5 py-2.5 flex items-center justify-between gap-2 text-[#A3A3A0]/70 font-body text-xs sm:text-[13px] select-none cursor-not-allowed"
+                          >
+                            <span className="inline-flex items-center gap-2.5 min-w-0">
+                              <Phone className="w-4 h-4 shrink-0 opacity-60" aria-hidden="true" />
+                              <span className="truncate">{founder.callLabel}</span>
+                            </span>
+                            <span className="font-mono text-[10px] uppercase tracking-wider shrink-0 opacity-70">
+                              Soon
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
           {/* Right column: Soft rounded light-surface card housing the inquiry form */}
           <div
             ref={formCardRef}
-            className="col-span-12 lg:col-span-6 flex flex-col gap-unit-lg rounded-[28px] bg-white text-[#111111] border border-white/80 p-7 sm:p-9 tactile-navy will-change-transform shadow-[0_32px_70px_-28px_rgba(0,0,0,0.6)]"
+            className="col-span-12 lg:col-span-6 flex flex-col gap-unit-lg rounded-[24px] sm:rounded-[28px] bg-white text-[#111111] border border-white/80 p-5 sm:p-7 md:p-9 tactile-navy will-change-transform shadow-[0_32px_70px_-28px_rgba(0,0,0,0.6)]"
           >
             {submittedRecord ? (
               <div className="flex flex-col gap-unit-md py-unit-sm">
                 <div className="flex items-center justify-between border-b border-[#111111]/[0.08] pb-4">
                   <span className="font-mono text-mono-sm text-[#0F766E] uppercase">
-                    ENQUIRY RECEIVED
+                    INQUIRY RECEIVED
                   </span>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] border border-[#0F766E]/20 px-3 py-1 font-mono text-[11px] text-[#0F766E] uppercase">
                     <Check className="w-3.5 h-3.5 text-[#0F766E]" aria-hidden="true" />
-                    Verified &amp; Logged
+                    Delivered to Studio
                   </span>
                 </div>
 
                 <h3 className="font-headline text-headline-md text-[#111111]">
-                  Thank you, {fullName.trim()}.
+                  Your inquiry has been received! We&apos;ll get back to you soon.
                 </h3>
 
                 <p className="font-body text-body-md text-[#525252] text-pretty leading-relaxed">
-                  Your{' '}
+                  Thank you, <span className="text-[#111111] font-semibold">{fullName.trim()}</span>. Your{' '}
                   <span className="text-[#111111] font-semibold">
                     {submittedRecord.category}
                   </span>{' '}
-                  enquiry has been verified and recorded. Both co-founders review every brief directly and reply within two business days to{' '}
-                  <span className="text-[#111111] font-medium">{email.trim()}</span> or{' '}
-                  <span className="text-[#111111] font-medium tabular-nums">{phone.trim()}</span>.
+                  brief has been delivered directly to our studio inbox. Both co-founders review every inquiry and will reply to{' '}
+                  <span className="text-[#111111] font-medium">{email.trim()}</span>
+                  {submittedRecord.phone ? (
+                    <>
+                      {' '}or <span className="text-[#111111] font-medium tabular-nums">{submittedRecord.phone}</span>
+                    </>
+                  ) : null}
+                  .
                 </p>
 
-                <div className="rounded-2xl bg-[#FAFAF9] border border-[#111111]/[0.08] p-4 flex flex-col gap-1.5">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#737373]">
-                    Submitted Brief Summary
-                  </span>
+                <div className="rounded-2xl bg-[#FAFAF9] border border-[#111111]/[0.08] p-4 flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#737373]">
+                      Submitted Brief Summary
+                    </span>
+                    <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#737373] tabular-nums">
+                      Ref: {submittedRecord.inquiryId.slice(0, 13)}
+                    </span>
+                  </div>
+                  {(submittedRecord.budget || submittedRecord.timeline) && (
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-[#0F766E]">
+                      {submittedRecord.budget && <span>Budget: {submittedRecord.budget}</span>}
+                      {submittedRecord.timeline && <span>Timeline: {submittedRecord.timeline}</span>}
+                    </div>
+                  )}
                   <p className="font-body text-sm text-[#111111] line-clamp-3">
                     {message.trim()}
                   </p>
@@ -679,7 +867,7 @@ export function ContactSection({
                     className="inline-flex items-center gap-2 px-6 py-3 bg-[#111111] text-[#FAFAF9] rounded-full font-label text-label-lg uppercase tracking-wider hover:bg-[#E11D48] hover:text-white transition-all duration-200 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                    Send another enquiry
+                    Send another inquiry
                   </button>
                 </div>
               </div>
@@ -700,6 +888,20 @@ export function ContactSection({
                   </span>
                 </div>
 
+                {/* Invisible honeypot field to deter automated form bots */}
+                <div className="sr-only" aria-hidden="true">
+                  <label htmlFor="moko-website-field">Website</label>
+                  <input
+                    id="moko-website-field"
+                    type="text"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={website}
+                    onChange={(e) => setWebsite(e.target.value)}
+                  />
+                </div>
+
                 {error && (
                   <div
                     role="alert"
@@ -712,9 +914,9 @@ export function ContactSection({
                     {retryableError && (
                       <button
                         type="button"
-                        onClick={() => void runValidationAndSubmit()}
+                        onClick={() => void runUnifiedSubmit()}
                         disabled={isBusy}
-                        className="shrink-0 rounded-full bg-[#E11D48] px-3 py-1 text-xs font-label text-white hover:bg-[#111111] transition-colors cursor-pointer"
+                        className="shrink-0 min-h-[40px] rounded-full bg-[#E11D48] px-3.5 py-1.5 text-xs font-label text-white hover:bg-[#111111] transition-colors cursor-pointer"
                       >
                         Retry
                       </button>
@@ -750,7 +952,7 @@ export function ContactSection({
                         {validationFeedback.suggested_message}
                       </span>
                       <span className="text-xs text-[#92400E]">
-                        Tip: mention what you want to create (e.g., website, branding, UI/UX, or video) and any goals or timeline.
+                        Tip: mention what you want to create (e.g., website, UI/UX, branding, or video) and any goals or timeline.
                       </span>
                     </div>
                   </div>
@@ -780,13 +982,14 @@ export function ContactSection({
                       disabled={isBusy}
                       onChange={(e) => {
                         setFullName(e.target.value);
+                        clearPendingInquiryId();
                         if (error) setError('');
                       }}
                       placeholder="What should we call you?"
                       autoComplete="name"
                       required
                       aria-required="true"
-                      className="w-full rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
+                      className="w-full min-h-[48px] rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
                     />
                   </label>
 
@@ -795,18 +998,20 @@ export function ContactSection({
                       Email address *
                     </span>
                     <input
+                      ref={emailInputRef}
                       type="email"
                       value={email}
                       disabled={isBusy}
                       onChange={(e) => {
                         setEmail(e.target.value);
+                        clearPendingInquiryId();
                         if (error) setError('');
                       }}
                       placeholder="Where the reply should land"
                       autoComplete="email"
                       required
                       aria-required="true"
-                      className="w-full rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
+                      className="w-full min-h-[48px] rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
                     />
                   </label>
                 </div>
@@ -814,7 +1019,7 @@ export function ContactSection({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <label className="flex flex-col gap-2">
                     <span className="font-mono text-mono-sm text-[#111111] uppercase">
-                      Phone number *
+                      Phone number <span className="text-[#737373] normal-case">(optional)</span>
                     </span>
                     <input
                       type="tel"
@@ -822,13 +1027,12 @@ export function ContactSection({
                       disabled={isBusy}
                       onChange={(e) => {
                         setPhone(e.target.value);
+                        clearPendingInquiryId();
                         if (error) setError('');
                       }}
                       placeholder="e.g. +91 98765 43210"
                       autoComplete="tel"
-                      required
-                      aria-required="true"
-                      className="w-full rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
+                      className="w-full min-h-[48px] rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
                     />
                   </label>
 
@@ -837,15 +1041,57 @@ export function ContactSection({
                     disabled={isBusy}
                     onChange={(nextType) => {
                       setInquiryType(nextType);
+                      clearPendingInquiryId();
+                      if (error) setError('');
                       if (validationFeedback) setValidationFeedback(null);
                     }}
                   />
                 </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <label className="flex flex-col gap-2">
+                    <span className="font-mono text-mono-sm text-[#111111] uppercase">
+                      Estimated budget <span className="text-[#737373] normal-case">(optional)</span>
+                    </span>
+                    <input
+                      type="text"
+                      value={budget}
+                      maxLength={80}
+                      disabled={isBusy}
+                      onChange={(e) => {
+                        setBudget(e.target.value);
+                        clearPendingInquiryId();
+                        if (error) setError('');
+                      }}
+                      placeholder="Approximate range"
+                      className="w-full min-h-[48px] rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
+                    />
+                  </label>
+
+                  <label className="flex flex-col gap-2">
+                    <span className="font-mono text-mono-sm text-[#111111] uppercase">
+                      Project timeline <span className="text-[#737373] normal-case">(optional)</span>
+                    </span>
+                    <input
+                      type="text"
+                      value={timeline}
+                      maxLength={80}
+                      disabled={isBusy}
+                      onChange={(e) => {
+                        setTimeline(e.target.value);
+                        clearPendingInquiryId();
+                        if (error) setError('');
+                      }}
+                      placeholder="e.g. 4–6 weeks, Next month"
+                      className="w-full min-h-[48px] rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
+                    />
+                  </label>
+                </div>
+
                 <label className="flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-mono-sm text-[#111111] uppercase">
-                      Message *
+                      Project description *
                     </span>
                     <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#737373] tabular-nums">
                       {message.length}/2500
@@ -859,13 +1105,14 @@ export function ContactSection({
                     disabled={isBusy}
                     onChange={(e) => {
                       setMessage(e.target.value);
+                      clearPendingInquiryId();
                       if (error) setError('');
                       if (validationFeedback) setValidationFeedback(null);
                     }}
-                    placeholder="Share what you are building, your goals, or timeline. A rough brief is completely fine."
+                    placeholder="Share what you are building, your goals, and any key deliverables. A brief outline is completely fine."
                     required
                     aria-required="true"
-                    className="w-full rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 resize-y disabled:opacity-60"
+                    className="w-full rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 resize-y disabled:opacity-60"
                   />
                 </label>
 
@@ -874,21 +1121,19 @@ export function ContactSection({
                     type="submit"
                     disabled={isBusy}
                     aria-busy={isBusy}
-                    className="w-full group inline-flex items-center justify-center gap-2.5 px-7 py-4 bg-[#E11D48] text-white rounded-full shadow-[0_12px_28px_-10px_rgba(225,29,72,0.5)] transition-all duration-200 hover:bg-[#111111] hover:shadow-[0_14px_30px_-10px_rgba(17,17,17,0.4)] hover:-translate-y-0.5 disabled:opacity-75 disabled:hover:translate-y-0 disabled:cursor-wait cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+                    className="w-full min-h-[52px] group inline-flex items-center justify-center gap-2.5 px-7 py-4 bg-[#E11D48] text-white rounded-full shadow-[0_12px_28px_-10px_rgba(225,29,72,0.5)] transition-all duration-200 hover:bg-[#111111] hover:shadow-[0_14px_30px_-10px_rgba(17,17,17,0.4)] hover:-translate-y-0.5 disabled:opacity-75 disabled:hover:translate-y-0 disabled:cursor-wait cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
                   >
                     {isBusy ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                         <span className="font-label text-label-lg uppercase tracking-wider">
-                          {phase === 'validating'
-                            ? 'Reviewing your inquiry...'
-                            : 'Submitting inquiry...'}
+                          Sending Inquiry...
                         </span>
                       </>
                     ) : (
                       <>
                         <span className="font-label text-label-lg uppercase tracking-wider">
-                          Send enquiry
+                          Send Inquiry
                         </span>
                         <ArrowRight
                           className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1"

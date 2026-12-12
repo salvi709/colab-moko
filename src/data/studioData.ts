@@ -1,9 +1,38 @@
 export type ProjectDiscipline = 'all' | 'web' | 'brand' | 'motion';
 
+export interface DemoWebsiteProject {
+  id: string;
+  number: string;
+  title: string;
+  category: string;
+  discipline: Exclude<ProjectDiscipline, 'all'>;
+  description: string;
+  /** Preview screenshot path inside /src/assets/images/ or /public/ */
+  previewImage: string;
+  imageAlt: string;
+  /** Paste the deployed website URL here when live (e.g. 'https://example.com') */
+  liveUrl: string;
+  /** Optional external case study URL; leave undefined if not published yet */
+  caseStudyUrl?: string;
+  deliverables: string[];
+  year: string;
+  screenTheme:
+    | 'editorial'
+    | 'spatial'
+    | 'kinetic'
+    | 'monograph'
+    | 'interface'
+    | 'typography'
+    | 'sculpture'
+    | 'film';
+}
+
 export interface ProjectItem {
   id: string;
+  number: string;
   indexLabel: string;
   category: Exclude<ProjectDiscipline, 'all'>;
+  sectorCategory: string;
   disciplineTag: string;
   title: string;
   summary: string;
@@ -11,6 +40,8 @@ export interface ProjectItem {
   imageUrl: string;
   imageAlt: string;
   figureLabel: string;
+  liveUrl: string;
+  caseStudyUrl?: string;
   deliverables: string[];
   isPlaceholder?: boolean;
   screenTheme:
@@ -22,6 +53,21 @@ export interface ProjectItem {
     | 'typography'
     | 'sculpture'
     | 'film';
+}
+
+export function getSafeExternalUrl(raw?: string): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || !/^https?:\/\//i.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 export interface ServiceItem {
@@ -78,178 +124,160 @@ export const COLLABORATION_MEDIA = {
   caption: 'FIG. 05 — STUDIO CRAFT',
 };
 
-export const PROJECTS: ProjectItem[] = [
+/**
+ * Editable Selected Work showcase entries (01–06).
+ * - Update `title`, `category`, or `description` directly below.
+ * - Paste a deployed `https://...` address into `liveUrl` to activate the "View Live Website" link.
+ * - Add an optional `caseStudyUrl` if an external case study page exists.
+ * - Replace `previewImage` with a new file path in `/src/assets/images/` or `/public/`.
+ */
+export const DEMO_PROJECTS: DemoWebsiteProject[] = [
   {
-    id: 'editorial-platform',
-    indexLabel: '01 — 08',
-    category: 'web',
-    disciplineTag: 'WEB DEVELOPMENT · UI/UX',
-    title: 'Editorial Platform',
-    summary:
-      'Custom interactive reading architecture, asymmetric grid system, and bespoke typographic hierarchy.',
-    year: '2026',
-    imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrCk4s9hVIhuTeph5BeXFe-V4_iuhqI0cCuvbdqh5i4Tfukhj7lFSDgmO_dt7_074WHH1SQB8kmyWc3DWquzlNF7FutOzCcUmxf5BfjjM_7gmEvRVm1Y_eAIg9qivAVza3j8oTjY7CujoAbVyjl0x_quTmDRua9bBwRY-pwdqi4_nOX8j6wu65Gpm0qkD8qezsDE872labW5A3LLkSBbNo9qIo4B_8Sr5DuXdUOWNjCL5axG6TJFF0k_ClTZ',
+    id: 'atelier-real-estate',
+    number: '01',
+    title: 'ATELIER — Real Estate & Architecture',
+    category: 'Real Estate / Luxury Architecture',
+    discipline: 'web',
+    description:
+      'Premium property presentation, architectural imagery, and refined editorial layouts built for calm spatial storytelling.',
+    previewImage: '/src/assets/images/atelier_real_estate_preview_1797062244225.jpg',
     imageAlt:
-      'Editorial paper specimens and architectural ruler on alabaster drafting table',
-    figureLabel: 'FIG. 01 — EDITORIAL PLATFORM',
+      'ATELIER luxury architectural residence showcase featuring travertine pavilion design and editorial typography',
+    liveUrl: '',
+    caseStudyUrl: undefined,
     deliverables: [
-      'Interactive Reading Architecture',
-      'Asymmetric Grid System',
-      'Bespoke Typographic Hierarchy',
+      'Property Showcase Architecture',
+      'Architectural Editorial Grid',
+      'Private Viewing Inquiries',
     ],
+    year: '2026',
     screenTheme: 'editorial',
   },
   {
-    id: 'spatial-identity',
-    indexLabel: '02 — 08',
-    category: 'brand',
-    disciplineTag: 'BRANDING · GRAPHIC DESIGN',
-    title: 'Spatial Identity',
-    summary:
-      'Complete visual identity, print monograph system, and spatial exhibition direction.',
-    year: '2026',
-    imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrAZ5zm5QURq8FbrzD5I8ZLc_gxJcPqkPJdf1EJHVrQ-s321BVLjFIQt8Hot239EyUDk9BDGDbusIM_ALW_43-zUawWaJeZb9DHWZl5Ql0-XHSTDTo44BB-5kySSIuSZFEYKA83vjO8kItLk725q8r17tVwGFpUuh8NiBTjXQWa37znBMIeAGLKKjnAcryfka-JqqDtVNxi3XjO_3K4up6wShtcU0OsRO-nM3cCCZkMeBji3tJwWu3fEiA',
+    id: 'clinova-healthcare',
+    number: '02',
+    title: 'CLINOVA — Healthcare & Clinic',
+    category: 'Healthcare / Medical',
+    discipline: 'web',
+    description:
+      'Modern clinic website designed around calm clarity, structured appointment booking, and direct patient inquiries.',
+    previewImage: '/src/assets/images/clinova_healthcare_preview_1797062244380.jpg',
     imageAlt:
-      'Minimalist spatial light installation in charcoal concrete gallery',
-    figureLabel: 'FIG. 02 — SPATIAL IDENTITY',
+      'CLINOVA medical clinic web experience showing clean patient navigation and appointment scheduling interface',
+    liveUrl: '',
+    caseStudyUrl: undefined,
     deliverables: [
-      'Visual Identity System',
-      'Print Monograph Layout',
-      'Spatial Exhibition Direction',
+      'Appointment Booking Flow',
+      'Clinical Service Hierarchy',
+      'Patient Inquiry System',
     ],
-    screenTheme: 'spatial',
-  },
-  {
-    id: 'kinetic-film',
-    indexLabel: '03 — 08',
-    category: 'motion',
-    disciplineTag: 'VIDEO EDITING · MOTION',
-    title: 'Kinetic Film',
-    summary:
-      'Editorial film cut, sound-paced narrative, and kinetic title sequence.',
     year: '2026',
-    imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrCFUWNSS9mAt0bT_D3o-e19mMsUOysIVzcjVdVXuCDNjkuFvaEFk60RRJk6x-0AleBTI_ZsEkH9tGUT3A-StEncG86eD7Kfqzvf0PB30Cb6Eqxuc8A7sfZ7BXjUNBhsawD_nJj3e1RVrkvd44AovlOgRvpj6Xr9gDAHKOjX7igfpmGtbbM1gXBItHEv5T-6VFlY6wKb2g50E7KCEPWsKDeA-2DSK38IIO0aS3yvUDDo9K8Mq0X7B60H',
-    imageAlt:
-      'Optical glass blocks refracting warm amber light on matte stone plinth',
-    figureLabel: 'FIG. 03 — KINETIC FILM',
-    deliverables: [
-      'Editorial Film Cut',
-      'Sound-Paced Narrative',
-      'Kinetic Title Sequence',
-    ],
-    screenTheme: 'kinetic',
-  },
-  {
-    id: 'placeholder-04',
-    indexLabel: '04 — 08',
-    category: 'web',
-    disciplineTag: 'WEB DEVELOPMENT · PLACEHOLDER',
-    title: 'Project 04 [Placeholder]',
-    summary:
-      'Editable archive slot ready for an upcoming web development and interactive front-end commission.',
-    year: '2026',
-    imageUrl: HERO_MEDIA.imageUrl,
-    imageAlt:
-      'Minimalist charred-wood and pale travertine sculptural monolith in warm sunlit gallery',
-    figureLabel: 'FIG. 04 — ARCHIVE PLACEHOLDER',
-    deliverables: [
-      'Front-End Architecture [Placeholder]',
-      'Motion Choreography [Placeholder]',
-      'Responsive Build [Placeholder]',
-    ],
-    isPlaceholder: true,
-    screenTheme: 'sculpture',
-  },
-  {
-    id: 'placeholder-05',
-    indexLabel: '05 — 08',
-    category: 'brand',
-    disciplineTag: 'GRAPHIC DESIGN · PLACEHOLDER',
-    title: 'Project 05 [Placeholder]',
-    summary:
-      'Editable archive slot reserved for print monograph, campaign direction, and typographic poster work.',
-    year: '2026',
-    imageUrl: COLLABORATION_MEDIA.imageUrl,
-    imageAlt:
-      'Dark navy architectural blueprints, amber metal caliper, and off-white paper swatches on stone desk',
-    figureLabel: 'FIG. 05 — ARCHIVE PLACEHOLDER',
-    deliverables: [
-      'Editorial Layout [Placeholder]',
-      'Campaign Collateral [Placeholder]',
-      'Typographic System [Placeholder]',
-    ],
-    isPlaceholder: true,
-    screenTheme: 'monograph',
-  },
-  {
-    id: 'placeholder-06',
-    indexLabel: '06 — 08',
-    category: 'web',
-    disciplineTag: 'UI/UX DESIGN · PLACEHOLDER',
-    title: 'Project 06 [Placeholder]',
-    summary:
-      'Editable archive slot reserved for design system, wireframing, and digital interface engineering.',
-    year: '2026',
-    imageUrl: BEYOND_MEDIA.imageUrl,
-    imageAlt:
-      'Abstract 3D sculpture of floating deep navy rings, amber sphere, and off-white stone planes',
-    figureLabel: 'FIG. 06 — ARCHIVE PLACEHOLDER',
-    deliverables: [
-      'Design System Tokens [Placeholder]',
-      'Interactive Prototypes [Placeholder]',
-      'Interface Flows [Placeholder]',
-    ],
-    isPlaceholder: true,
     screenTheme: 'interface',
   },
   {
-    id: 'placeholder-07',
-    indexLabel: '07 — 08',
-    category: 'brand',
-    disciplineTag: 'BRANDING · PLACEHOLDER',
-    title: 'Project 07 [Placeholder]',
-    summary:
-      'Editable archive slot reserved for wordmark craft, visual guidelines, and brand architecture.',
-    year: '2026',
-    imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrAZ5zm5QURq8FbrzD5I8ZLc_gxJcPqkPJdf1EJHVrQ-s321BVLjFIQt8Hot239EyUDk9BDGDbusIM_ALW_43-zUawWaJeZb9DHWZl5Ql0-XHSTDTo44BB-5kySSIuSZFEYKA83vjO8kItLk725q8r17tVwGFpUuh8NiBTjXQWa37znBMIeAGLKKjnAcryfka-JqqDtVNxi3XjO_3K4up6wShtcU0OsRO-nM3cCCZkMeBji3tJwWu3fEiA',
+    id: 'the-retreat-hospitality',
+    number: '03',
+    title: 'THE RETREAT — Resort & Hospitality',
+    category: 'Hospitality / Resort',
+    discipline: 'brand',
+    description:
+      'Atmospheric resort experience combining destination photography, suite showcases, and direct booking inquiries.',
+    previewImage: '/src/assets/images/retreat_resort_preview_1797062245367.jpg',
     imageAlt:
-      'Minimalist spatial light installation in charcoal concrete gallery',
-    figureLabel: 'FIG. 07 — ARCHIVE PLACEHOLDER',
+      'THE RETREAT coastal hospitality website preview with sunlit infinity pool architecture and editorial type',
+    liveUrl: '',
+    caseStudyUrl: undefined,
     deliverables: [
-      'Wordmark & Identity [Placeholder]',
-      'Brand Guidelines [Placeholder]',
-      'Art Direction [Placeholder]',
+      'Destination Visual Language',
+      'Suite & Sanctuary Showcases',
+      'Direct Reservation Inquiries',
     ],
-    isPlaceholder: true,
+    year: '2026',
+    screenTheme: 'spatial',
+  },
+  {
+    id: 'nexora-saas-technology',
+    number: '04',
+    title: 'NEXORA — SaaS & Technology',
+    category: 'SaaS / Technology',
+    discipline: 'web',
+    description:
+      'Modern technology product landing page built around clear feature presentation and conversion-focused design.',
+    previewImage: '/src/assets/images/nexora_saas_preview_1797062245841.jpg',
+    imageAlt:
+      'NEXORA technology platform landing page displaying clean dark product interface and structured telemetry panels',
+    liveUrl: '',
+    caseStudyUrl: undefined,
+    deliverables: [
+      'Product Narrative & Positioning',
+      'Interactive Feature Presentation',
+      'Conversion-Focused Demo Flow',
+    ],
+    year: '2026',
+    screenTheme: 'monograph',
+  },
+  {
+    id: 'noire-fashion-lifestyle',
+    number: '05',
+    title: 'NOIRÉ — Fashion & Lifestyle',
+    category: 'Fashion / E-commerce',
+    discipline: 'brand',
+    description:
+      'Editorial fashion presentation pairing monochrome lookbook photography, product framing, and refined brand storytelling.',
+    previewImage: '/src/assets/images/noire_fashion_preview_1797062246343.jpg',
+    imageAlt:
+      'NOIRÉ luxury fashion e-commerce lookbook featuring tailored editorial silhouette and minimalist garment grid',
+    liveUrl: '',
+    caseStudyUrl: undefined,
+    deliverables: [
+      'Editorial Lookbook System',
+      'Collection Merchandising Grid',
+      'Luxury Brand Storytelling',
+    ],
+    year: '2026',
     screenTheme: 'typography',
   },
   {
-    id: 'placeholder-08',
-    indexLabel: '08 — 08',
-    category: 'motion',
-    disciplineTag: 'VIDEO EDITING · PLACEHOLDER',
-    title: 'Project 08 [Placeholder]',
-    summary:
-      'Editable archive slot reserved for narrative film editing, color grading, and sound-paced cuts.',
-    year: '2026',
-    imageUrl:
-      'https://lh3.googleusercontent.com/aida/ALJJyrCFUWNSS9mAt0bT_D3o-e19mMsUOysIVzcjVdVXuCDNjkuFvaEFk60RRJk6x-0AleBTI_ZsEkH9tGUT3A-StEncG86eD7Kfqzvf0PB30Cb6Eqxuc8A7sfZ7BXjUNBhsawD_nJj3e1RVrkvd44AovlOgRvpj6Xr9gDAHKOjX7igfpmGtbbM1gXBItHEv5T-6VFlY6wKb2g50E7KCEPWsKDeA-2DSK38IIO0aS3yvUDDo9K8Mq0X7B60H',
+    id: 'fuelhouse-fitness-wellness',
+    number: '06',
+    title: 'FUELHOUSE — Fitness & Wellness',
+    category: 'Fitness / Wellness',
+    discipline: 'motion',
+    description:
+      'High-contrast fitness studio website featuring membership options, structured training programs, and trial inquiries.',
+    previewImage: '/src/assets/images/fuelhouse_fitness_preview_1797062246840.jpg',
     imageAlt:
-      'Optical glass blocks refracting warm amber light on matte stone plinth',
-    figureLabel: 'FIG. 08 — ARCHIVE PLACEHOLDER',
+      'FUELHOUSE performance studio web showcase featuring bold kinetic typography and membership overview',
+    liveUrl: '',
+    caseStudyUrl: undefined,
     deliverables: [
-      'Narrative Cut [Placeholder]',
-      'Color Grade [Placeholder]',
-      'Motion Graphics [Placeholder]',
+      'Membership & Program Architecture',
+      'Kinetic Motion Direction',
+      'Studio Trial Inquiry Flow',
     ],
-    isPlaceholder: true,
-    screenTheme: 'film',
+    year: '2026',
+    screenTheme: 'kinetic',
   },
 ];
+
+export const PROJECTS: ProjectItem[] = DEMO_PROJECTS.map((project, _, list) => ({
+  id: project.id,
+  number: project.number,
+  indexLabel: `${project.number} — ${String(list.length).padStart(2, '0')}`,
+  category: project.discipline,
+  sectorCategory: project.category,
+  disciplineTag: project.category,
+  title: project.title,
+  summary: project.description,
+  year: project.year,
+  imageUrl: project.previewImage,
+  imageAlt: project.imageAlt,
+  figureLabel: `FIG. ${project.number} — ${project.title.split(' — ')[0]}`,
+  liveUrl: project.liveUrl,
+  caseStudyUrl: project.caseStudyUrl,
+  deliverables: project.deliverables,
+  screenTheme: project.screenTheme,
+}));
 
 export const SERVICES: ServiceItem[] = [
   {

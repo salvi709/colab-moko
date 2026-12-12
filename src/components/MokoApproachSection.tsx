@@ -108,12 +108,12 @@ export function MokoApproachSection() {
       ref={sectionRef}
       id="approach"
       data-surface-tone="light"
-      className="relative bg-gradient-to-b from-[#FAFAF9] via-[#FAFAF9] to-[#F4F3F0]/75 border-b border-[#111111]/[0.07]"
+      className="relative overflow-hidden bg-gradient-to-b from-[#FAFAF9] via-[#FAFAF9] to-[#F4F3F0]/75 border-b border-[#111111]/[0.07]"
     >
-      <div className="max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl py-section-gap">
-        <div className="grid grid-cols-12 gap-unit-xl items-start">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-unit-lg lg:px-unit-2xl py-14 sm:py-20 lg:py-section-gap">
+        <div className="grid grid-cols-12 gap-8 sm:gap-unit-xl items-start">
           {/* Left Editorial Statement */}
-          <div className="col-span-12 lg:col-span-5 flex flex-col gap-unit-lg lg:sticky lg:top-28">
+          <div className="col-span-12 lg:col-span-5 flex flex-col gap-6 sm:gap-unit-lg lg:sticky lg:top-28">
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-4">
                 <span className="font-mono text-mono-sm text-[#0F766E] uppercase">
@@ -140,12 +140,12 @@ export function MokoApproachSection() {
               </h2>
             </div>
 
-            <p className="font-body text-body-lg text-[#737373] max-w-md text-pretty">
+            <p className="font-body text-body-md sm:text-body-lg text-[#737373] max-w-md text-pretty">
               Great studio work is never rushed to look loud. We follow four quiet convictions across every web build, identity system, and film cut.
             </p>
 
             <div className="pt-4 border-t border-[#111111]/[0.08] flex items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4">
                 <span className="font-mono text-mono-sm text-[#E11D48] tabular-nums">
                   {PRINCIPLES[activeIndex].number} / 04
                 </span>
@@ -174,14 +174,14 @@ export function MokoApproachSection() {
                   onMouseEnter={() => setActiveIndex(idx)}
                   onFocus={() => setActiveIndex(idx)}
                   onClick={() => setActiveIndex(idx)}
-                  className={`group text-left w-full px-5 sm:px-7 py-7 rounded-[20px] transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111] ${
+                  className={`group text-left w-full px-3.5 sm:px-7 py-5 sm:py-7 min-h-[44px] rounded-[20px] transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111] ${
                     isActive
                       ? 'bg-white editorial-shadow-soft -mx-0'
                       : 'bg-transparent hover:bg-white/60'
                   }`}
                 >
-                  <div className="grid grid-cols-12 gap-4 items-start">
-                    <div className="col-span-2 sm:col-span-2 pt-1">
+                  <div className="grid grid-cols-12 gap-3 sm:gap-4 items-start">
+                    <div className="col-span-2 pt-0.5 sm:pt-1">
                       <span
                         className={`font-mono text-sm tabular-nums transition-colors duration-200 ${
                           isActive ? 'text-[#E11D48] font-semibold' : 'text-[#737373]'
@@ -191,9 +191,9 @@ export function MokoApproachSection() {
                       </span>
                     </div>
 
-                    <div className="col-span-10 sm:col-span-10 flex flex-col gap-2">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <h3 className="font-headline text-headline-md text-[#111111] transition-transform duration-200 group-hover:translate-x-1">
+                    <div className="col-span-10 flex flex-col gap-2">
+                      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-baseline justify-between gap-1 sm:gap-2">
+                        <h3 className="font-headline text-headline-sm sm:text-headline-md text-[#111111] transition-transform duration-200 group-hover:translate-x-1">
                           {item.title}
                         </h3>
                         <span className="font-mono text-[11px] text-[#0F766E] uppercase">

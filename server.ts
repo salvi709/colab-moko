@@ -2,7 +2,7 @@ import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import type { Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
 import {
@@ -10,13 +10,19 @@ import {
   MOKO_OUT_OF_SCOPE_REPLY,
 } from './src/data/studioKnowledge.ts';
 import {
+  DEFAULT_STATUS_MESSAGES,
   evaluateInquiryWithGemini,
   InquiryValidatorServiceError,
   sanitizeField,
   sanitizeMultilineField,
   validateInquiryFormFields,
+  type InquiryValidationResult,
 } from './server/inquiryValidator.ts';
-import { saveValidatedInquiry } from './server/inquiryStorage.ts';
+import {
+  deliverInquiryByEmail,
+  findVerifiedReusableEntry,
+} from './server/inquiryOrchestrator.ts';
+import { getIntegrationStatus, getPublicContactConfig } from './server/contactConfig.ts';
 
 interface ClientChatMessage {
   role: 'user' | 'assistant';
@@ -156,9 +162,13 @@ async function startServer() {
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({
       ok: true,
-      aiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
-      sheetsConfigured: Boolean(process.env.GOOGLE_SHEETS_WEBHOOK_URL?.trim()),
+      ...getIntegrationStatus(),
     });
+  });
+
+  app.get('/api/contact-config', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(getPublicContactConfig());
   });
 
   app.post('/api/inquiries/validate', async (req: Request, res: Response) => {
@@ -237,32 +247,45 @@ async function startServer() {
 
     const submission = parsed.data;
 
-    // Mandatory server-side AI revalidation immediately before saving
-    let validation;
-    try {
-      validation = await evaluateInquiryWithGemini({
-        inquiryType: submission.inquiryType,
-        message: submission.message,
-      });
-    } catch (err) {
-      if (err instanceof InquiryValidatorServiceError) {
-        res.status(err.statusCode).json({
+    // If this is a retry/duplicate of an inquiry already AI-accepted with identical content,
+    // reuse its verified verdict so retrying a failed destination never stalls or double-bills AI.
+    let validation: InquiryValidationResult;
+    const reusableEntry = await findVerifiedReusableEntry(submission);
+    if (reusableEntry) {
+      validation = {
+        status: 'ACCEPT',
+        category: reusableEntry.validation.category,
+        confidence: reusableEntry.validation.confidence,
+        reason: 'Previously verified under matching inquiry record.',
+        suggested_message: DEFAULT_STATUS_MESSAGES.ACCEPT,
+      };
+    } else {
+      // Mandatory server-side AI validation before delivering to Google Sheets & Gmail
+      try {
+        validation = await evaluateInquiryWithGemini({
+          inquiryType: submission.inquiryType,
+          message: submission.message,
+        });
+      } catch (err) {
+        if (err instanceof InquiryValidatorServiceError) {
+          res.status(err.statusCode).json({
+            ok: false,
+            saved: false,
+            error: err.message,
+            retryable: err.retryable,
+          });
+          return;
+        }
+
+        console.error('[api/inquiries] Unexpected validation error');
+        res.status(503).json({
           ok: false,
           saved: false,
-          error: err.message,
-          retryable: err.retryable,
+          error: 'Unable to verify your inquiry right now. Please try again in a moment.',
+          retryable: true,
         });
         return;
       }
-
-      console.error('[api/inquiries] Unexpected validation error');
-      res.status(503).json({
-        ok: false,
-        saved: false,
-        error: 'Unable to verify your inquiry right now. Please try again in a moment.',
-        retryable: true,
-      });
-      return;
     }
 
     if (validation.status !== 'ACCEPT') {
@@ -271,27 +294,34 @@ async function startServer() {
         saved: false,
         validation,
         error: validation.suggested_message,
+        retryable: false,
       });
       return;
     }
 
     try {
-      const outcome = await saveValidatedInquiry(submission, validation);
-      res.status(201).json({
-        ok: true,
+      const outcome = await deliverInquiryByEmail(submission, validation);
+      res.status(outcome.statusCode).json({
+        ok: outcome.ok,
         saved: outcome.saved,
-        destination: outcome.destination,
-        sheetsConfigured: outcome.sheetsConfigured,
+        delivered: outcome.saved,
+        inquiryId: outcome.inquiryId,
         submittedAt: outcome.submittedAt,
+        deduplicated: outcome.deduplicated,
+        retryable: outcome.retryable,
+        provider: outcome.provider,
+        delivery: outcome.delivery,
+        ...(outcome.error ? { error: outcome.error } : {}),
         validation,
       });
-    } catch (err) {
-      console.error('[api/inquiries] Storage error:', err instanceof Error ? err.message : 'unknown');
+    } catch {
+      console.error('[api/inquiries] Unexpected orchestration failure');
       res.status(502).json({
         ok: false,
         saved: false,
+        delivered: false,
         error:
-          'Your inquiry was approved, but we hit a temporary issue saving it. Please retry in a moment.',
+          'Your inquiry was approved, but we hit a temporary issue delivering it. Your details are preserved—please retry in a moment.',
         retryable: true,
       });
     }
@@ -318,11 +348,15 @@ async function startServer() {
       return;
     }
 
+    const contactHint = (() => {
+      const email = getPublicContactConfig().email;
+      return email ? `email ${email}` : 'use the direct founder links in the Contact section';
+    })();
+
     const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) {
       res.status(503).json({
-        error:
-          'Moko Assistant is temporarily unavailable right now. You can retry shortly or send your enquiry via hello@mokostudio.example.',
+        error: `Moko Assistant is temporarily unavailable right now. You can retry shortly or ${contactHint}.`,
         retryable: true,
       });
       return;
@@ -375,8 +409,7 @@ async function startServer() {
 
       if (status === 403 || status === 400) {
         res.status(503).json({
-          error:
-            'Moko Assistant is currently unavailable because the configured Gemini API key lacks permission or billing access. Please check your API key in Settings > Secrets, or reach us at hello@mokostudio.example.',
+          error: `Moko Assistant is currently unavailable because the configured Gemini API key lacks permission or billing access. Please check your API key in Settings > Secrets, or ${contactHint}.`,
           retryable: true,
         });
         return;
@@ -392,15 +425,31 @@ async function startServer() {
       }
 
       res.status(502).json({
-        error:
-          'Unable to reach Moko Assistant right now. Please try again or reach us at hello@mokostudio.example.',
+        error: `Unable to reach Moko Assistant right now. Please try again or ${contactHint}.`,
         retryable: true,
       });
     }
   });
 
   app.use('/api', (_req: Request, res: Response) => {
-    res.status(404).json({ error: 'API route not found.' });
+    res.status(404).json({ ok: false, error: 'API route not found.', retryable: false });
+  });
+
+  app.use('/api', (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const status =
+      err && typeof err === 'object' && 'status' in err && typeof err.status === 'number'
+        ? err.status
+        : 500;
+    const isBadJson = status === 400;
+    console.warn('[api] Express error middleware handled status:', status);
+    res.status(status).json({
+      ok: false,
+      saved: false,
+      error: isBadJson
+        ? 'The submitted inquiry payload could not be read. Please check your details and try again.'
+        : 'The inquiry server ran into an unexpected error. Your details are preserved—please try again in a moment.',
+      retryable: !isBadJson,
+    });
   });
 
   if (process.env.NODE_ENV !== 'production') {

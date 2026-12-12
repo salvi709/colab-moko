@@ -98,10 +98,10 @@ export function ProcessSection() {
       ref={sectionRef}
       id="process"
       data-surface-tone="light"
-      className="max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl py-section-gap border-b border-[#111111]/[0.07] overflow-hidden"
+      className="max-w-[1440px] mx-auto px-4 sm:px-unit-lg lg:px-unit-2xl py-14 sm:py-20 lg:py-section-gap border-b border-[#111111]/[0.07] overflow-hidden"
     >
-      <div className="flex flex-col gap-unit-xl">
-        <div className="grid grid-cols-12 gap-unit-lg items-end">
+      <div className="flex flex-col gap-8 sm:gap-unit-xl">
+        <div className="grid grid-cols-12 gap-4 sm:gap-unit-lg items-end">
           <div ref={leftHeadRef} className="col-span-12 lg:col-span-6 flex flex-col gap-unit-sm">
             <span className="font-mono text-mono-sm text-[#0F766E] uppercase">
               [06 — HOW WE WORK]
@@ -124,12 +124,13 @@ export function ProcessSection() {
         </div>
 
         <div
-          className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 rounded-[22px] bg-[#EFEFED] p-2 border border-[#111111]/[0.06]"
+          className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1.5 sm:gap-2 rounded-[22px] bg-[#EFEFED] p-1.5 sm:p-2 border border-[#111111]/[0.06]"
           role="tablist"
           aria-label="Studio process stages"
         >
-          {PROCESS_STAGES.map((item) => {
+          {PROCESS_STAGES.map((item, idx) => {
             const isActive = item.stage === activeStage;
+            const isLast = idx === PROCESS_STAGES.length - 1;
             return (
               <button
                 key={item.stage}
@@ -138,7 +139,9 @@ export function ProcessSection() {
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveStage(item.stage)}
-                className={`text-left px-5 py-4 rounded-[16px] transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E11D48] ${
+                className={`text-left px-3.5 py-3 sm:px-5 sm:py-4 min-h-[48px] rounded-[16px] transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E11D48] ${
+                  isLast ? 'col-span-2 sm:col-span-1' : ''
+                } ${
                   isActive
                     ? 'bg-[#111111] text-[#FAFAF9] shadow-sm'
                     : 'bg-transparent text-[#111111] hover:bg-white/75'
@@ -146,12 +149,12 @@ export function ProcessSection() {
               >
                 <span
                   className={`font-mono text-mono-sm block mb-1 tabular-nums ${
-                    isActive ? 'text-[#FB7185]' : 'text-[#737373]'
+                    isActive ? 'text-[#E11D48]' : 'text-[#737373]'
                   }`}
                 >
                   {item.stage}
                 </span>
-                <span className="font-headline text-title-lg block">
+                <span className="font-headline text-base sm:text-title-lg block">
                   {item.label}
                 </span>
               </button>
@@ -161,27 +164,27 @@ export function ProcessSection() {
 
         <div
           role="tabpanel"
-          className="grid grid-cols-12 gap-unit-xl items-center rounded-[24px] bg-white border border-[#111111]/[0.08] p-7 sm:p-10 tactile-surface"
+          className="grid grid-cols-12 gap-6 sm:gap-unit-xl items-center rounded-[24px] bg-white border border-[#111111]/[0.08] p-5 sm:p-10 tactile-surface"
         >
           <div className="col-span-12 lg:col-span-3">
             <span
               ref={stageBadgeRef}
-              className="font-display text-display-lg-mobile lg:text-display-lg bg-[#E11D48] text-white rounded-[20px] px-6 py-4 inline-block tabular-nums shadow-[0_14px_28px_-12px_rgba(225,29,72,0.5)] will-change-transform"
+              className="font-display text-display-lg-mobile lg:text-display-lg bg-[#E11D48] text-white rounded-[18px] sm:rounded-[20px] px-5 py-3 sm:px-6 sm:py-4 inline-block tabular-nums shadow-[0_14px_28px_-12px_rgba(225,29,72,0.5)] will-change-transform"
             >
               {currentStage.stage}
             </span>
           </div>
-          <div className="col-span-12 lg:col-span-9 flex flex-col gap-unit-md">
-            <h3 className="font-headline text-headline-md text-[#111111]">
+          <div className="col-span-12 lg:col-span-9 flex flex-col gap-4 sm:gap-unit-md">
+            <h3 className="font-headline text-headline-sm sm:text-headline-md text-[#111111]">
               {currentStage.title}
             </h3>
-            <p className="font-body text-body-lg text-[#737373] max-w-prose text-pretty">
+            <p className="font-body text-body-md sm:text-body-lg text-[#737373] max-w-prose text-pretty">
               {currentStage.description}
             </p>
-            <div className="flex flex-wrap items-center gap-4 pt-4 border-t border-[#111111]/[0.08] font-mono text-mono-sm text-[#111111] uppercase">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-4 pt-4 border-t border-[#111111]/[0.08] font-mono text-mono-sm text-[#111111] uppercase">
               <span className="text-[#0F766E]">KEY OUTPUTS:</span>
               {currentStage.artifacts.map((artifact, idx) => (
-                <span key={artifact} className="inline-flex items-center gap-4">
+                <span key={artifact} className="inline-flex items-center gap-2.5 sm:gap-4">
                   <span>{artifact}</span>
                   {idx < currentStage.artifacts.length - 1 && (
                     <span className="text-[#737373]" aria-hidden="true">

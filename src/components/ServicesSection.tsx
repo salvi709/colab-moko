@@ -86,11 +86,11 @@ export function ServicesSection({ focusedServiceId }: ServicesSectionProps) {
       ref={sectionRef}
       id="services"
       data-surface-tone="light"
-      className="max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl py-section-gap border-b border-[#111111]/[0.07] overflow-hidden"
+      className="max-w-[1440px] mx-auto px-4 sm:px-unit-lg lg:px-unit-2xl py-14 sm:py-20 lg:py-section-gap border-b border-[#111111]/[0.07] overflow-hidden"
     >
       <LazyMotion features={domAnimation}>
-        <div className="grid grid-cols-12 gap-unit-xl items-start">
-          <div className="col-span-12 lg:col-span-4 flex flex-col gap-unit-lg lg:sticky lg:top-28">
+        <div className="grid grid-cols-12 gap-8 sm:gap-unit-xl items-start">
+          <div className="col-span-12 lg:col-span-4 flex flex-col gap-6 sm:gap-unit-lg lg:sticky lg:top-28">
             <div className="flex flex-col gap-unit-sm">
               <span className="font-mono text-mono-sm text-[#0F766E] uppercase">
                 [04 — SERVICES]
@@ -108,7 +108,7 @@ export function ServicesSection({ focusedServiceId }: ServicesSectionProps) {
 
             <div
               ref={leftCardRef}
-              className="rounded-[24px] bg-white border border-[#111111]/[0.08] p-7 tactile-surface flex flex-col gap-3"
+              className="rounded-[24px] bg-white border border-[#111111]/[0.08] p-5 sm:p-7 tactile-surface flex flex-col gap-3"
             >
               <div className="flex items-center justify-between">
                 <span className="font-mono text-mono-sm text-[#E11D48] uppercase tabular-nums">
@@ -144,7 +144,7 @@ export function ServicesSection({ focusedServiceId }: ServicesSectionProps) {
                   key={service.id}
                   data-service-row
                   onMouseEnter={() => setActiveServiceId(service.id)}
-                  className={`rounded-[20px] border transition-all duration-200 px-5 sm:px-7 py-6 ${
+                  className={`rounded-[20px] border transition-all duration-200 px-4 sm:px-7 py-4 sm:py-6 ${
                     isFocused || isOpen
                       ? 'bg-white border-[#111111]/[0.09] editorial-shadow-soft'
                       : 'bg-transparent border-transparent border-b-[#111111]/[0.07] hover:bg-white/65'
@@ -154,26 +154,26 @@ export function ServicesSection({ focusedServiceId }: ServicesSectionProps) {
                     type="button"
                     onClick={() => handleToggle(service.id)}
                     aria-expanded={isOpen}
-                    className="group w-full flex items-center justify-between gap-unit-md text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#111111] rounded-xl"
+                    className="group w-full min-h-[44px] flex items-center justify-between gap-3 sm:gap-unit-md text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#111111] rounded-xl"
                   >
-                    <div className="flex items-center gap-5 sm:gap-7">
+                    <div className="flex items-center gap-3.5 sm:gap-7 min-w-0">
                       <span
-                        className={`font-mono text-mono-sm tabular-nums transition-colors ${
+                        className={`font-mono text-mono-sm tabular-nums shrink-0 transition-colors ${
                           isFocused ? 'text-[#E11D48] font-semibold' : 'text-[#0F766E]'
                         }`}
                       >
                         {service.number}
                       </span>
-                      <span className="font-headline text-headline-md text-[#111111] transition-transform duration-200 group-hover:translate-x-1">
+                      <span className="font-headline text-headline-sm sm:text-headline-md text-[#111111] transition-transform duration-200 group-hover:translate-x-1">
                         {service.title}
                       </span>
                     </div>
-                    <div className="flex items-center gap-unit-md">
+                    <div className="flex items-center gap-unit-md shrink-0">
                       <span className="hidden md:inline font-mono text-mono-sm text-[#737373] uppercase">
                         {service.keywords}
                       </span>
                       <span
-                        className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-200 ${
+                        className={`w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors duration-200 ${
                           isOpen
                             ? 'bg-[#E11D48] text-white'
                             : 'bg-[#F4F4F1] text-[#111111] group-hover:bg-[#111111] group-hover:text-white'
@@ -197,7 +197,7 @@ export function ServicesSection({ focusedServiceId }: ServicesSectionProps) {
                         animate={{ opacity: 1, y: 0 }}
                         exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                         transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
-                        className="pt-4 pl-10 sm:pl-14 pr-4 sm:pr-12"
+                        className="pt-3 sm:pt-4 pl-2 sm:pl-14 pr-1 sm:pr-12"
                       >
                         <p className="font-body text-body-md text-[#737373] max-w-prose text-pretty">
                           {service.description}

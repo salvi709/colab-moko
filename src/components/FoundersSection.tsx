@@ -443,7 +443,8 @@ export function FoundersSection() {
     window.setTimeout(() => {
       const target = document.getElementById(href.slice(1));
       if (target) {
-        const top = target.getBoundingClientRect().top + window.scrollY - 80;
+        const headerOffset = window.innerWidth < 640 ? 64 : 80;
+        const top = target.getBoundingClientRect().top + window.scrollY - headerOffset;
         window.scrollTo({
           top: Math.max(0, top),
           behavior: prefersReducedMotion() ? 'auto' : 'smooth',
@@ -541,7 +542,7 @@ export function FoundersSection() {
           className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-20 md:w-28 z-[25] bg-gradient-to-l from-[#FAFAF9] via-[#FAFAF9]/75 to-transparent"
         />
 
-        <div className="relative max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl py-20 md:py-28 lg:py-32 min-h-[60svh] md:min-h-[72svh] flex flex-col justify-between gap-8 md:gap-10">
+        <div className="relative max-w-[1440px] mx-auto px-4 sm:px-unit-lg lg:px-unit-2xl py-14 sm:py-20 md:py-28 lg:py-32 min-h-[54svh] sm:min-h-[60svh] md:min-h-[72svh] flex flex-col justify-between gap-6 sm:gap-8 md:gap-10">
           {/* Top editorial index bar */}
           <div className="relative z-30 flex items-center justify-between gap-4">
             <span className="font-mono text-mono-sm text-[#0F766E] uppercase">
@@ -556,7 +557,7 @@ export function FoundersSection() {
           </div>
 
           {/* Diagonal Typography Composition: FOUNDER 01 (upper-left) — [Shallow X Double Marquee] — FOUNDER 02 (lower-right) */}
-          <div className="flex-1 flex flex-col justify-center gap-6 sm:gap-8 md:gap-10 py-4 md:py-6">
+          <div className="flex-1 flex flex-col justify-center gap-6 sm:gap-8 md:gap-10 py-3 sm:py-4 md:py-6">
             {/* Upper-Left: FOUNDER 01 */}
             <div ref={f1WrapRef} className="relative z-30 self-start max-w-full will-change-transform">
               <Magnetic strength={0.12}>
@@ -566,13 +567,13 @@ export function FoundersSection() {
                   onClick={() => openFounderProfile('one')}
                   data-studio-cursor="Open profile"
                   aria-label="Open Founder 01 profile"
-                  className="group relative flex flex-col items-start text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-[#E11D48]"
+                  className="group relative flex flex-col items-start text-left py-1.5 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-[#E11D48]"
                 >
                   <span className="font-mono text-mono-sm text-[#737373] uppercase tracking-[0.14em] mb-1.5 transition-colors duration-300 group-hover:text-[#E11D48]">
                     Open profile · 01
                   </span>
 
-                  <span className="inline-flex items-baseline gap-3 sm:gap-5 font-display text-[clamp(2.35rem,9.2vw,6.25rem)] font-bold leading-[0.9] tracking-[-0.04em] text-[#111111] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-2">
+                  <span className="inline-flex items-baseline gap-2.5 sm:gap-5 font-display text-[clamp(1.95rem,8.8vw,6.25rem)] font-bold leading-[0.9] tracking-[-0.04em] text-[#111111] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-2">
                     <span>FOUNDER</span>
                     <span
                       style={{ fontFamily: 'var(--font-editorial-serif)' }}
@@ -599,7 +600,7 @@ export function FoundersSection() {
             <div
               ref={marqueeStageRef}
               aria-hidden="true"
-              className="relative left-1/2 -translate-x-1/2 w-screen h-[160px] sm:h-[210px] md:h-[270px] lg:h-[310px] flex items-center justify-center select-none pointer-events-none"
+              className="relative left-1/2 -translate-x-1/2 w-screen h-[175px] sm:h-[210px] md:h-[270px] lg:h-[310px] flex items-center justify-center select-none pointer-events-none"
             >
               {/* Track 1 — shallow ascending diagonal (-10deg mobile / -10.5deg md+), subtle #FAFAF9 strip */}
               <div className="absolute z-10 w-[145vw] sm:w-[138vw] md:w-[132vw] overflow-hidden -rotate-[10deg] md:-rotate-[10.5deg] origin-center border-y border-[#111111]/[0.11] bg-[#FAFAF9]/95 py-2 sm:py-2.5">
@@ -641,13 +642,13 @@ export function FoundersSection() {
                   onClick={() => openFounderProfile('two')}
                   data-studio-cursor="Open profile"
                   aria-label="Open Founder 02 profile"
-                  className="group relative flex flex-col items-end text-right cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-[#0F766E]"
+                  className="group relative flex flex-col items-end text-right py-1.5 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-[#0F766E]"
                 >
                   <span className="font-mono text-mono-sm text-[#737373] uppercase tracking-[0.14em] mb-1.5 transition-colors duration-300 group-hover:text-[#0F766E]">
                     02 · Open profile
                   </span>
 
-                  <span className="inline-flex items-baseline gap-3 sm:gap-5 font-display text-[clamp(2.35rem,9.2vw,6.25rem)] font-bold leading-[0.9] tracking-[-0.04em] text-[#111111] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-x-2">
+                  <span className="inline-flex items-baseline gap-2.5 sm:gap-5 font-display text-[clamp(1.95rem,8.8vw,6.25rem)] font-bold leading-[0.9] tracking-[-0.04em] text-[#111111] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-x-2">
                     <ArrowUpRight
                       className="w-[0.42em] h-[0.42em] self-center text-[#111111]/40 transition-all duration-300 group-hover:text-[#0F766E] group-hover:translate-x-1.5 group-hover:-translate-y-1.5"
                       aria-hidden="true"
@@ -697,16 +698,16 @@ export function FoundersSection() {
           onClick={handleModalAnchorClick}
         >
           {/* Sticky top bar to close or switch cleanly above Elias InkCursor (z-[60]) */}
-          <div className="sticky top-0 z-[70] flex items-center justify-between gap-4 px-4 sm:px-8 py-3 bg-[#FAFAF9]/92 backdrop-blur-xl border-b border-[#111111]/[0.08]">
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-mono-sm uppercase tracking-wider text-[#111111]">
-                {activeFounder === 'one' ? 'Founder 01' : 'Founder 02'}
+          <div className="sticky top-0 z-[70] flex items-center justify-between gap-2 sm:gap-4 px-3.5 sm:px-8 py-2.5 sm:py-3 bg-[#FAFAF9]/92 backdrop-blur-xl border-b border-[#111111]/[0.08]">
+            <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
+              <span className="font-mono text-mono-sm uppercase tracking-wider text-[#111111] shrink-0">
+                {activeFounder === 'one' ? '01' : '02'}
               </span>
-              <span aria-hidden="true" className="text-[#737373]">
+              <span aria-hidden="true" className="text-[#737373] shrink-0">
                 /
               </span>
               <span
-                className={`font-mono text-mono-sm uppercase ${
+                className={`font-mono text-mono-sm uppercase truncate ${
                   activeFounder === 'one' ? 'text-[#E11D48]' : 'text-[#0F766E]'
                 }`}
               >
@@ -714,15 +715,18 @@ export function FoundersSection() {
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() =>
                   setActiveFounder(activeFounder === 'one' ? 'two' : 'one')
                 }
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#111111]/12 bg-white px-4 py-2 font-mono text-[11px] uppercase tracking-wider text-[#111111] hover:bg-[#EFEFED] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111]"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 rounded-full border border-[#111111]/12 bg-white px-3 sm:px-4 py-2 font-mono text-[11px] uppercase tracking-wider text-[#111111] hover:bg-[#EFEFED] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111]"
               >
-                <span>
+                <span className="sm:hidden">
+                  Switch · {activeFounder === 'one' ? '02' : '01'}
+                </span>
+                <span className="hidden sm:inline">
                   View {activeFounder === 'one' ? 'Founder 02' : 'Founder 01'}
                 </span>
               </button>
@@ -731,10 +735,10 @@ export function FoundersSection() {
                 type="button"
                 onClick={closeFounderProfile}
                 aria-label="Close founder profile"
-                className="inline-flex items-center gap-2 rounded-full bg-[#111111] text-[#FAFAF9] px-4 py-2 font-mono text-[11px] uppercase tracking-wider hover:bg-[#E11D48] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111]"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[40px] sm:min-h-0 rounded-full bg-[#111111] text-[#FAFAF9] px-3 sm:px-4 py-2 font-mono text-[11px] uppercase tracking-wider hover:bg-[#E11D48] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111]"
               >
-                <span>Close</span>
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden xs:inline sm:inline">Close</span>
+                <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
               </button>
             </div>
           </div>
