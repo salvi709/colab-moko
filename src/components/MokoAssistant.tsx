@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   AnimatePresence,
   domAnimation,
@@ -19,6 +19,7 @@ import {
   MOKO_INITIAL_GREETING,
   MOKO_STARTER_PROMPTS,
 } from '../data/studioKnowledge';
+import { useStudioContactConfig } from '../lib/contactConfig';
 
 interface ChatMessage {
   id: string;
@@ -31,6 +32,7 @@ interface MokoAssistantProps {
 }
 
 const MAX_INPUT_CHARS = 1200;
+const CHAT_REQUEST_TIMEOUT_MS = 25_000;
 const GLASS_EASE = [0.16, 1, 0.3, 1] as const;
 
 function createGreetingMessage(): ChatMessage {
@@ -41,16 +43,20 @@ function createGreetingMessage(): ChatMessage {
   };
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function inferDisciplineFromConversation(messages: ChatMessage[]): string | undefined {
   const recentText = messages
     .slice(-4)
     .map((msg) => msg.text.toLowerCase())
     .join(' ');
 
-  if (/\b(ui\/ux|ux|ui|wireframe|prototype|interface)\b/.test(recentText)) {
+  if (/\b(ui\/ux|ux|ui|wireframe|prototype|interface|design system)\b/.test(recentText)) {
     return 'UI/UX Design';
   }
-  if (/\b(video|film|edit|editing|motion|color grade)\b/.test(recentText)) {
+  if (/\b(video|film|reel|reels|edit|editing|motion|color grade)\b/.test(recentText)) {
     return 'Video Editing & Motion Graphics';
   }
   if (/\b(brand|branding|identity|wordmark|logo|graphic|poster|print|editorial layout|campaign)\b/.test(recentText)) {
@@ -59,20 +65,37 @@ function inferDisciplineFromConversation(messages: ChatMessage[]): string | unde
   if (/\b(creative direction|art direction)\b/.test(recentText)) {
     return 'Creative Direction';
   }
-  if (/\b(web|website|portfolio|react|frontend|front-end|site)\b/.test(recentText)) {
+  if (/\b(web|website|portfolio|landing page|e-commerce|ecommerce|react|frontend|front-end|site)\b/.test(recentText)) {
     return 'Website Development';
   }
   return undefined;
 }
 
-function shouldOfferBriefAction(messageText: string): boolean {
-  return /\b(brief|enquiry|inquiry|contact|hello@mokostudio\.example|quote|estimate|cost|scope|timeline|budget|project|collaborat)/i.test(
+function shouldOfferBriefAction(messageText: string, contactEmail?: string | null): boolean {
+  if (contactEmail && messageText.toLowerCase().includes(contactEmail.toLowerCase())) {
+    return true;
+  }
+  return /\b(brief|enquiry|inquiry|contact|quote|estimate|cost|pricing|scope|timeline|budget|project|collaborat|inquiry section)\b/i.test(
     messageText
   );
 }
 
-function renderInlineFormattedText(line: string): ReactNode[] {
-  const tokenRegex = /(\*\*[^*]+\*\*|hello@mokostudio\.example|\+81 3 5550 0194)/g;
+function renderInlineFormattedText(
+  line: string,
+  contactEmail: string | null,
+  phoneTargets: Array<{ display: string; telUrl: string }>
+): ReactNode[] {
+  const dynamicTokens: string[] = ['\\*\\*[^*]+\\*\\*'];
+  if (contactEmail) {
+    dynamicTokens.push(escapeRegExp(contactEmail));
+  }
+  for (const phone of phoneTargets) {
+    if (phone.display) {
+      dynamicTokens.push(escapeRegExp(phone.display));
+    }
+  }
+
+  const tokenRegex = new RegExp(`(${dynamicTokens.join('|')})`, 'g');
   const parts = line.split(tokenRegex);
 
   return parts.map((part, idx) => {
@@ -83,22 +106,23 @@ function renderInlineFormattedText(line: string): ReactNode[] {
         </strong>
       );
     }
-    if (part === 'hello@mokostudio.example') {
+    if (contactEmail && part.toLowerCase() === contactEmail.toLowerCase()) {
       return (
         <a
           key={idx}
-          href="mailto:hello@mokostudio.example"
+          href={`mailto:${contactEmail}`}
           className="underline decoration-amber/80 underline-offset-2 font-medium text-deep-navy hover:text-light-secondary transition-colors"
         >
           {part}
         </a>
       );
     }
-    if (part === '+81 3 5550 0194') {
+    const matchedPhone = phoneTargets.find((item) => item.display === part);
+    if (matchedPhone) {
       return (
         <a
           key={idx}
-          href="tel:+81355500194"
+          href={matchedPhone.telUrl}
           className="underline decoration-amber/80 underline-offset-2 font-mono text-xs text-deep-navy"
         >
           {part}
@@ -109,7 +133,15 @@ function renderInlineFormattedText(line: string): ReactNode[] {
   });
 }
 
-function AssistantMessageBody({ text }: { text: string }) {
+function AssistantMessageBody({
+  text,
+  contactEmail,
+  phoneTargets,
+}: {
+  text: string;
+  contactEmail: string | null;
+  phoneTargets: Array<{ display: string; telUrl: string }>;
+}) {
   const blocks = text.split(/\n{2,}/);
 
   return (
@@ -128,7 +160,11 @@ function AssistantMessageBody({ text }: { text: string }) {
             <ul key={blockIndex} className="space-y-1.5 pl-4 list-disc marker:text-amber">
               {lines.map((line, lineIdx) => (
                 <li key={lineIdx} className="leading-relaxed">
-                  {renderInlineFormattedText(line.trim().replace(/^[-*•]\s+/, ''))}
+                  {renderInlineFormattedText(
+                    line.trim().replace(/^[-*•]\s+/, ''),
+                    contactEmail,
+                    phoneTargets
+                  )}
                 </li>
               ))}
             </ul>
@@ -146,14 +182,18 @@ function AssistantMessageBody({ text }: { text: string }) {
                       •
                     </span>
                     <span className="leading-relaxed">
-                      {renderInlineFormattedText(trimmed.replace(/^[-*•]\s+/, ''))}
+                      {renderInlineFormattedText(
+                        trimmed.replace(/^[-*•]\s+/, ''),
+                        contactEmail,
+                        phoneTargets
+                      )}
                     </span>
                   </div>
                 );
               }
               return (
                 <p key={lineIdx} className="leading-relaxed">
-                  {renderInlineFormattedText(trimmed)}
+                  {renderInlineFormattedText(trimmed, contactEmail, phoneTargets)}
                 </p>
               );
             })}
@@ -165,6 +205,7 @@ function AssistantMessageBody({ text }: { text: string }) {
 }
 
 export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
+  const contactConfig = useStudioContactConfig();
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [createGreetingMessage()]);
   const [inputValue, setInputValue] = useState('');
@@ -172,11 +213,24 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
   const [errorState, setErrorState] = useState<{
     message: string;
     retryMessages: ChatMessage[];
+    retryable: boolean;
   } | null>(null);
 
   const prefersReducedMotion = useReducedMotion();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const inFlightRef = useRef(false);
+
+  const phoneTargets = useMemo(
+    () =>
+      contactConfig.founders
+        .filter((f) => Boolean(f.displayNumber && f.telUrl))
+        .map((f) => ({
+          display: f.displayNumber as string,
+          telUrl: f.telUrl as string,
+        })),
+    [contactConfig.founders]
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -210,8 +264,13 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
   }, [isOpen]);
 
   const sendConversation = async (conversation: ChatMessage[]) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     setIsLoading(true);
     setErrorState(null);
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), CHAT_REQUEST_TIMEOUT_MS);
 
     try {
       const payloadMessages = conversation
@@ -220,23 +279,47 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
 
       const response = await fetch('/api/chat', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
+          Accept: 'application/json',
         },
+        signal: controller.signal,
         body: JSON.stringify({ messages: payloadMessages }),
       });
 
-      const data = (await response.json().catch(() => null)) as
-        | { reply?: string; error?: string }
-        | null;
+      const contentType = response.headers.get('content-type') || '';
+      const rawText = await response.text();
+      const looksLikeHtml =
+        contentType.includes('text/html') || /^\s*(?:<!doctype|<html)\b/i.test(rawText);
+
+      let data: { reply?: string; error?: string; retryable?: boolean } | null = null;
+      if (rawText && !looksLikeHtml) {
+        try {
+          data = JSON.parse(rawText) as { reply?: string; error?: string; retryable?: boolean } | null;
+        } catch {
+          data = null;
+        }
+      }
+
+      if (response.redirected || looksLikeHtml || (response.ok && !data)) {
+        setErrorState({
+          message:
+            'Your browser session or server preview intercepted this chat request. Please refresh the page and click Retry, or use the Inquiry section below.',
+          retryMessages: conversation,
+          retryable: true,
+        });
+        return;
+      }
 
       if (!response.ok || !data?.reply) {
         const errorMessage =
           data?.error ||
-          'Moko Assistant is temporarily unavailable. Please try again in a moment.';
+          'Moko AI is temporarily unavailable right now. Please try again in a moment or use the Inquiry section below.';
         setErrorState({
           message: errorMessage,
           retryMessages: conversation,
+          retryable: data?.retryable ?? response.status >= 500,
         });
         return;
       }
@@ -247,20 +330,25 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
         text: data.reply,
       };
       setMessages((prev) => [...prev, assistantReply]);
-    } catch {
+    } catch (err) {
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
       setErrorState({
-        message:
-          'Unable to connect to Moko Assistant right now. Please check your connection and try again.',
+        message: isTimeout
+          ? 'Moko AI took longer than expected to respond. Please click Retry or use the Inquiry section below.'
+          : 'Unable to connect to Moko AI right now. Please check your connection and try again.',
         retryMessages: conversation,
+        retryable: true,
       });
     } finally {
+      window.clearTimeout(timeoutId);
+      inFlightRef.current = false;
       setIsLoading(false);
     }
   };
 
   const handleSendText = (rawText: string) => {
     const trimmed = rawText.trim();
-    if (!trimmed || isLoading) return;
+    if (!trimmed || isLoading || inFlightRef.current) return;
 
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -280,12 +368,12 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
   };
 
   const handleRetry = () => {
-    if (!errorState || isLoading) return;
+    if (!errorState || isLoading || inFlightRef.current) return;
     void sendConversation(errorState.retryMessages);
   };
 
   const handleReset = () => {
-    if (isLoading) return;
+    if (isLoading || inFlightRef.current) return;
     setMessages([createGreetingMessage()]);
     setErrorState(null);
     setInputValue('');
@@ -304,7 +392,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
     messages.length > 1 &&
     lastMessage?.role === 'assistant' &&
     !isLoading &&
-    shouldOfferBriefAction(lastMessage.text);
+    shouldOfferBriefAction(lastMessage.text, contactConfig.email);
 
   return (
     <LazyMotion features={domAnimation}>
@@ -372,7 +460,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                       {MOKO_ASSISTANT_NAME}
                     </h2>
                     <p className="font-body text-[12px] text-[#737373] truncate">
-                      Virtual Studio Assistant
+                      Official Studio Assistant
                     </p>
                   </div>
                 </div>
@@ -394,7 +482,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                     type="button"
                     onClick={() => setIsOpen(false)}
                     title="Minimize"
-                    aria-label="Minimize Moko Assistant"
+                    aria-label="Minimize Moko AI"
                     className="hidden sm:flex w-9 h-9 rounded-full items-center justify-center text-deep-navy/65 hover:text-deep-navy hover:bg-[#181818]/[0.08] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
                   >
                     <Minus className="w-4 h-4" aria-hidden="true" />
@@ -403,7 +491,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                     type="button"
                     onClick={() => setIsOpen(false)}
                     title="Close"
-                    aria-label="Close Moko Assistant"
+                    aria-label="Close Moko AI"
                     className="w-11 h-11 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-deep-navy/70 hover:text-deep-navy hover:bg-[#181818]/[0.08] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
                   >
                     <X className="w-4 h-4" aria-hidden="true" />
@@ -443,7 +531,11 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                         {isUser ? (
                           <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
                         ) : (
-                          <AssistantMessageBody text={msg.text} />
+                          <AssistantMessageBody
+                            text={msg.text}
+                            contactEmail={contactConfig.email}
+                            phoneTargets={phoneTargets}
+                          />
                         )}
                       </div>
                     </m.div>
@@ -453,15 +545,16 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                 {showStarterPrompts && (
                   <div className="pt-1.5">
                     <p className="text-[11px] font-medium text-deep-navy/55 mb-2 px-1">
-                      Quick topics
+                      Suggested questions
                     </p>
                     <div className="grid grid-cols-1 min-[350px]:grid-cols-2 gap-2">
                       {MOKO_STARTER_PROMPTS.map((prompt) => (
                         <button
                           key={prompt}
                           type="button"
+                          disabled={isLoading}
                           onClick={() => handleSendText(prompt)}
-                          className="min-h-[44px] text-left px-3 sm:px-3.5 py-2.5 rounded-2xl bg-white/60 hover:bg-white/90 border border-white/80 hover:border-amber/60 shadow-[0_4px_14px_-6px_rgba(24,24,24,0.12)] hover:-translate-y-0.5 text-deep-navy font-body text-[12.5px] sm:text-[13px] font-medium transition-all duration-150 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
+                          className="min-h-[44px] text-left px-3 sm:px-3.5 py-2.5 rounded-2xl bg-white/60 hover:bg-white/90 border border-white/80 hover:border-amber/60 shadow-[0_4px_14px_-6px_rgba(24,24,24,0.12)] hover:-translate-y-0.5 text-deep-navy font-body text-[12.5px] sm:text-[13px] font-medium transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
                         >
                           {prompt}
                         </button>
@@ -514,14 +607,30 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                     className="p-4 rounded-[20px] bg-[#FFF5F4]/85 backdrop-blur-md text-light-on-error-container border border-[#BA1A1A]/20 shadow-[0_8px_20px_-8px_rgba(186,26,26,0.14)] text-xs font-body space-y-2.5"
                   >
                     <p className="leading-relaxed">{errorState.message}</p>
-                    <button
-                      type="button"
-                      onClick={handleRetry}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-deep-navy text-light-on-primary hover:bg-[#E1224E] hover:text-white font-label text-xs font-medium transition-colors cursor-pointer"
-                    >
-                      <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                      <span>Retry</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {errorState.retryable && (
+                        <button
+                          type="button"
+                          onClick={handleRetry}
+                          className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-deep-navy text-light-on-primary hover:bg-[#E1224E] hover:text-white font-label text-xs font-medium transition-colors cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                          <span>Retry</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const discipline = inferDisciplineFromConversation(messages);
+                          setIsOpen(false);
+                          onOpenProjectBrief(discipline);
+                        }}
+                        className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E11D48] text-white hover:bg-[#111111] font-label text-xs font-medium transition-colors cursor-pointer"
+                      >
+                        <span>Open Inquiry Form</span>
+                        <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -539,12 +648,13 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                     ref={inputRef}
                     rows={1}
                     value={inputValue}
+                    disabled={isLoading}
                     maxLength={MAX_INPUT_CHARS}
                     onChange={(e) => setInputValue(e.target.value)}
                     onKeyDown={handleKeyDown}
                     placeholder="Ask about services or a project..."
-                    aria-label="Message Moko Assistant"
-                    className="flex-1 min-h-[40px] max-h-[96px] py-2.5 bg-transparent border-0 text-deep-navy placeholder:text-[#737373] font-body text-[16px] sm:text-[14px] leading-5 resize-none focus:outline-none"
+                    aria-label="Message Moko AI"
+                    className="flex-1 min-h-[40px] max-h-[96px] py-2.5 bg-transparent border-0 text-deep-navy placeholder:text-[#737373] font-body text-[16px] sm:text-[14px] leading-5 resize-none focus:outline-none disabled:opacity-60"
                   />
                   <button
                     type="submit"
@@ -573,7 +683,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
           aria-expanded={isOpen}
-          aria-label={isOpen ? 'Minimize Moko Assistant' : 'Ask Moko — Open studio assistant'}
+          aria-label={isOpen ? 'Minimize Moko AI' : 'Ask Moko AI — Open studio assistant'}
           whileHover={prefersReducedMotion ? undefined : { y: -2 }}
           whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
           transition={{ duration: 0.16, ease: GLASS_EASE }}

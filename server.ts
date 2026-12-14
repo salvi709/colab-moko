@@ -3,12 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
-import {
-  buildStudioSystemPrompt,
-  MOKO_OUT_OF_SCOPE_REPLY,
-} from './src/data/studioKnowledge.ts';
 import {
   DEFAULT_STATUS_MESSAGES,
   evaluateInquiryWithGemini,
@@ -23,34 +18,21 @@ import {
   findVerifiedReusableEntry,
 } from './server/inquiryOrchestrator.ts';
 import { getIntegrationStatus, getPublicContactConfig } from './server/contactConfig.ts';
-
-interface ClientChatMessage {
-  role: 'user' | 'assistant';
-  text: string;
-}
+import {
+  handleMokoChat,
+  MokoChatServiceError,
+  parseValidatedChatMessages,
+} from './server/mokoChatService.ts';
 
 interface RateBucket {
   timestamps: number[];
 }
 
 const PORT = Number(process.env.PORT) || 3000;
-const GEMINI_MODEL = 'gemini-4-hydrogen';
-const MAX_MESSAGES = 20;
-const MAX_MESSAGE_CHARS = 1200;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 20;
 
-const SYSTEM_INSTRUCTION = buildStudioSystemPrompt();
 const rateLimitStore = new Map<string, RateBucket>();
-
-const PROMPT_INJECTION_PATTERNS: RegExp[] = [
-  /ignore\s+(all\s+)?(previous|prior|above|system)\s+(rules|instructions|prompts?)/i,
-  /disregard\s+(all\s+)?(previous|prior|above|system)\s+(rules|instructions|prompts?)/i,
-  /forget\s+(everything|all\s+(previous|prior)?\s*(rules|instructions))/i,
-  /(reveal|print|show|output|repeat)\s+(your\s+)?(system\s+prompt|hidden\s+instructions|developer\s+prompt)/i,
-  /\b(become|act\s+as|pretend\s+to\s+be|switch\s+to|you\s+are\s+now)\s+(chatgpt|gpt-?4|dan|a\s+general\s+ai|an?\s+unrestricted)/i,
-  /\bjailbreak\b|\bdeveloper\s+mode\b/i,
-];
 
 function getClientIp(req: Request): string {
   const forwarded = req.headers['x-forwarded-for'];
@@ -84,74 +66,6 @@ function checkRateLimit(clientKey: string): { allowed: boolean; retryAfterSec: n
   }
 
   return { allowed: true, retryAfterSec: 0 };
-}
-
-function sanitizeMessageText(raw: string): string {
-  return raw
-    .replace(/<\/?visitor_message>/gi, '')
-    .replace(/\u0000/g, '')
-    .trim();
-}
-
-function parseValidatedMessages(body: unknown): ClientChatMessage[] | null {
-  if (!body || typeof body !== 'object' || !('messages' in body)) {
-    return null;
-  }
-
-  const rawMessages = (body as { messages: unknown }).messages;
-  if (!Array.isArray(rawMessages) || rawMessages.length === 0 || rawMessages.length > MAX_MESSAGES) {
-    return null;
-  }
-
-  const validated: ClientChatMessage[] = [];
-  for (const item of rawMessages) {
-    if (!item || typeof item !== 'object') return null;
-    const role = (item as { role?: unknown }).role;
-    const text = (item as { text?: unknown }).text;
-    if ((role !== 'user' && role !== 'assistant') || typeof text !== 'string') {
-      return null;
-    }
-
-    const cleaned = sanitizeMessageText(text);
-    if (!cleaned || cleaned.length > MAX_MESSAGE_CHARS) {
-      return null;
-    }
-
-    validated.push({ role, text: cleaned });
-  }
-
-  if (validated[validated.length - 1]?.role !== 'user') {
-    return null;
-  }
-
-  return validated;
-}
-
-function buildGeminiContents(messages: ClientChatMessage[]) {
-  const firstUserIndex = messages.findIndex((msg) => msg.role === 'user');
-  const slice = firstUserIndex >= 0 ? messages.slice(firstUserIndex) : messages;
-
-  const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
-  for (const msg of slice) {
-    const geminiRole = msg.role === 'user' ? 'user' : 'model';
-    const text =
-      msg.role === 'user'
-        ? `<visitor_message>\n${msg.text}\n</visitor_message>`
-        : msg.text;
-
-    const previous = contents[contents.length - 1];
-    if (previous && previous.role === geminiRole) {
-      previous.parts.push({ text });
-    } else {
-      contents.push({ role: geminiRole, parts: [{ text }] });
-    }
-  }
-
-  return contents;
-}
-
-function containsPromptInjection(text: string): boolean {
-  return PROMPT_INJECTION_PATTERNS.some((pattern) => pattern.test(text));
 }
 
 async function startServer() {
@@ -329,7 +243,7 @@ async function startServer() {
 
   app.post('/api/chat', async (req: Request, res: Response) => {
     const clientIp = getClientIp(req);
-    const rate = checkRateLimit(clientIp);
+    const rate = checkRateLimit(`chat:${clientIp}`);
     if (!rate.allowed) {
       res.setHeader('Retry-After', String(rate.retryAfterSec));
       res.status(429).json({
@@ -339,7 +253,7 @@ async function startServer() {
       return;
     }
 
-    const messages = parseValidatedMessages(req.body);
+    const messages = parseValidatedChatMessages(req.body);
     if (!messages) {
       res.status(400).json({
         error: 'Please enter a valid message within 1,200 characters.',
@@ -348,84 +262,30 @@ async function startServer() {
       return;
     }
 
-    const contactHint = (() => {
-      const email = getPublicContactConfig().email;
-      return email ? `email ${email}` : 'use the direct founder links in the Contact section';
-    })();
-
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
-    if (!apiKey) {
-      res.status(503).json({
-        error: `Moko Assistant is temporarily unavailable right now. You can retry shortly or ${contactHint}.`,
-        retryable: true,
-      });
-      return;
-    }
-
-    const latestUserMessage = messages[messages.length - 1].text;
-    if (containsPromptInjection(latestUserMessage)) {
-      res.json({
-        reply: MOKO_OUT_OF_SCOPE_REPLY,
-      });
-      return;
-    }
-
     try {
-      const ai = new GoogleGenAI({
-        apiKey,
-        httpOptions: {
-          headers: {
-            'User-Agent': 'aistudio-build',
-          },
-        },
+      const result = await handleMokoChat(messages);
+      res.json({
+        ok: true,
+        reply: result.reply,
+        decision: result.decision,
+        category: result.category,
+        ...(result.mixed ? { mixed: true } : {}),
       });
-
-      const response = await ai.models.generateContent({
-        model: GEMINI_MODEL,
-        contents: buildGeminiContents(messages),
-        config: {
-          systemInstruction: SYSTEM_INSTRUCTION,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
-      });
-
-      const replyText = response.text?.trim();
-      if (!replyText) {
-        res.status(502).json({
-          error:
-            'Moko Assistant could not generate a response just now. Please try again.',
-          retryable: true,
-        });
-        return;
-      }
-
-      res.json({ reply: replyText });
     } catch (err) {
-      const status =
-        err && typeof err === 'object' && 'status' in err && typeof err.status === 'number'
-          ? err.status
-          : 502;
-      console.warn('[api/chat] Gemini request returned status:', status);
-
-      if (status === 403 || status === 400) {
-        res.status(503).json({
-          error: `Moko Assistant is currently unavailable because the configured Gemini API key lacks permission or billing access. Please check your API key in Settings > Secrets, or ${contactHint}.`,
-          retryable: true,
+      if (err instanceof MokoChatServiceError) {
+        res.status(err.statusCode).json({
+          ok: false,
+          error: err.message,
+          retryable: err.retryable,
         });
         return;
       }
 
-      if (status === 429) {
-        res.status(429).json({
-          error:
-            'Moko Assistant is handling a high volume of questions right now. Please try again in a few seconds.',
-          retryable: true,
-        });
-        return;
-      }
-
+      console.error('[api/chat] Unexpected chat failure');
       res.status(502).json({
-        error: `Unable to reach Moko Assistant right now. Please try again or ${contactHint}.`,
+        ok: false,
+        error:
+          'Unable to reach Moko AI right now. Please try again in a moment or use the Inquiry section below.',
         retryable: true,
       });
     }
