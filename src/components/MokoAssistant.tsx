@@ -25,6 +25,7 @@ interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  createdAt: number;
 }
 
 interface MokoAssistantProps {
@@ -40,7 +41,16 @@ function createGreetingMessage(): ChatMessage {
     id: 'greeting',
     role: 'assistant',
     text: MOKO_INITIAL_GREETING,
+    createdAt: Date.now(),
   };
+}
+
+function formatMessageTimestamp(timestamp: number): string {
+  return new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(new Date(timestamp));
 }
 
 function escapeRegExp(value: string): string {
@@ -215,6 +225,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
     diagnostic?: string;
     retryMessages: ChatMessage[];
     retryable: boolean;
+    quotaExhausted?: boolean;
   } | null>(null);
 
   const prefersReducedMotion = useReducedMotion();
@@ -300,6 +311,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
         reply?: string;
         error?: string;
         retryable?: boolean;
+        quotaExhausted?: boolean;
         diagnostic?: string;
       } | null = null;
       if (rawText && !looksLikeHtml) {
@@ -310,6 +322,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
             reply?: string;
             error?: string;
             retryable?: boolean;
+            quotaExhausted?: boolean;
             diagnostic?: string;
           } | null;
         } catch {
@@ -331,6 +344,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
       const replyText = typeof data?.reply === 'string' ? data.reply.trim() : '';
       const explicitFailure = data?.success === false || data?.ok === false;
       if (!response.ok || explicitFailure || !replyText) {
+        const isQuotaExhausted = Boolean(data?.quotaExhausted);
         const errorMessage =
           data?.error ||
           'Moko AI is temporarily unavailable right now. Please try again in a moment or use the Inquiry section below.';
@@ -338,15 +352,18 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
           message: errorMessage,
           diagnostic: data?.diagnostic,
           retryMessages: conversation,
-          retryable: data?.retryable ?? response.status >= 500,
+          retryable: isQuotaExhausted ? false : (data?.retryable ?? response.status >= 500),
+          quotaExhausted: isQuotaExhausted,
         });
         return;
       }
 
+      const receivedAt = Date.now();
       const assistantReply: ChatMessage = {
-        id: `assistant-${Date.now()}`,
+        id: `assistant-${receivedAt}`,
         role: 'assistant',
         text: replyText,
+        createdAt: receivedAt,
       };
       setMessages((prev) => [...prev, assistantReply]);
     } catch (err) {
@@ -367,12 +384,14 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
 
   const handleSendText = (rawText: string) => {
     const trimmed = rawText.trim();
-    if (!trimmed || isLoading || inFlightRef.current) return;
+    if (!trimmed || isLoading || inFlightRef.current || errorState?.quotaExhausted) return;
 
+    const sentAt = Date.now();
     const userMsg: ChatMessage = {
-      id: `user-${Date.now()}`,
+      id: `user-${sentAt}`,
       role: 'user',
       text: trimmed.slice(0, MAX_INPUT_CHARS),
+      createdAt: sentAt,
     };
 
     const baseConversation =
@@ -387,7 +406,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
   };
 
   const handleRetry = () => {
-    if (!errorState || isLoading || inFlightRef.current) return;
+    if (!errorState || !errorState.retryable || errorState.quotaExhausted || isLoading || inFlightRef.current) return;
     void sendConversation(errorState.retryMessages);
   };
 
@@ -557,6 +576,14 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                           />
                         )}
                       </div>
+                      <time
+                        dateTime={new Date(msg.createdAt).toISOString()}
+                        className={`mt-1.5 px-1.5 text-[10px] sm:text-[11px] font-body text-[#737373]/85 tabular-nums select-none ${
+                          isUser ? 'text-right' : 'text-left'
+                        }`}
+                      >
+                        {formatMessageTimestamp(msg.createdAt)}
+                      </time>
                     </m.div>
                   );
                 })}
@@ -672,17 +699,21 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                     ref={inputRef}
                     rows={1}
                     value={inputValue}
-                    disabled={isLoading}
+                    disabled={isLoading || Boolean(errorState?.quotaExhausted)}
                     maxLength={MAX_INPUT_CHARS}
                     onChange={(e) => setInputValue(e.target.value)}
                     onKeyDown={handleKeyDown}
-                    placeholder="Ask about services or a project..."
+                    placeholder={
+                      errorState?.quotaExhausted
+                        ? 'Daily free limit reached — please use Open Inquiry Form above.'
+                        : 'Ask about services or a project...'
+                    }
                     aria-label="Message Moko AI"
                     className="flex-1 min-h-[40px] max-h-[96px] py-2.5 bg-transparent border-0 text-deep-navy placeholder:text-[#737373] font-body text-[16px] sm:text-[14px] leading-5 resize-none focus:outline-none disabled:opacity-60"
                   />
                   <button
                     type="submit"
-                    disabled={isLoading || !inputValue.trim()}
+                    disabled={isLoading || !inputValue.trim() || Boolean(errorState?.quotaExhausted)}
                     aria-label="Send message"
                     className="w-11 h-11 sm:w-10 sm:h-10 rounded-full shrink-0 flex items-center justify-center transition-all duration-200 cursor-pointer bg-gradient-to-br from-[#E11D48] via-[#D81B44] to-[#BE123C] text-white shadow-[0_6px_16px_-4px_rgba(225,29,72,0.52),inset_0_1px_0_rgba(255,255,255,0.35)] hover:scale-[1.04] hover:shadow-[0_8px_20px_-3px_rgba(225,29,72,0.65)] active:scale-[0.96] disabled:bg-none disabled:bg-[#111111]/12 disabled:text-[#111111]/35 disabled:shadow-none disabled:scale-100 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-deep-navy"
                   >

@@ -270,16 +270,26 @@ export async function handleChatRequest(req: NodeHttpRequest, res: NodeHttpRespo
   } catch (err) {
     const totalDurationMs = Date.now() - requestStartMs;
     if (err instanceof MokoChatServiceError) {
-      console.warn(
+      const logFn = err.statusCode === 429 ? console.info : console.warn;
+      logFn(
         `[api/chat][${requestId}] Backend response sent status=${err.statusCode} success=false totalDurationMs=${totalDurationMs} ${err.diagnostic ?? ''}`
       );
-      sendJson(res, err.statusCode, {
-        success: false,
-        ok: false,
-        error: err.message,
-        retryable: err.retryable,
-        ...(err.diagnostic ? { diagnostic: err.diagnostic } : {}),
-      });
+      const extraHeaders = err.retryAfterSec
+        ? { 'Retry-After': String(err.retryAfterSec) }
+        : undefined;
+      sendJson(
+        res,
+        err.statusCode,
+        {
+          success: false,
+          ok: false,
+          error: err.message,
+          retryable: err.retryable,
+          ...(err.quotaExhausted ? { quotaExhausted: true } : {}),
+          ...(err.diagnostic ? { diagnostic: err.diagnostic } : {}),
+        },
+        extraHeaders
+      );
       return;
     }
 

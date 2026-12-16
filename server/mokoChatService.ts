@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   buildStudioSystemPrompt,
   MOKO_CLARIFICATION_REPLY,
@@ -6,6 +7,7 @@ import {
   MOKO_OUT_OF_SCOPE_REPLY,
 } from '../src/data/studioKnowledge.ts';
 import { getPublicContactConfig } from './contactConfig.ts';
+import { getConfiguredGeminiApiKey } from './geminiDiagnostics.ts';
 
 export interface ClientChatMessage {
   role: 'user' | 'assistant';
@@ -76,29 +78,56 @@ export class MokoChatServiceError extends Error {
   statusCode: number;
   retryable: boolean;
   diagnostic?: string;
+  retryAfterSec?: number;
+  quotaExhausted?: boolean;
 
   constructor(
     message: string,
     statusCode = 503,
     retryable = true,
-    diagnostic?: string
+    diagnostic?: string,
+    options?: { retryAfterSec?: number; quotaExhausted?: boolean }
   ) {
     super(message);
     this.name = 'MokoChatServiceError';
     this.statusCode = statusCode;
     this.retryable = retryable;
     this.diagnostic = diagnostic;
+    this.retryAfterSec = options?.retryAfterSec;
+    this.quotaExhausted = options?.quotaExhausted;
   }
 }
+
+export type MokoAiProvider = 'openrouter' | 'gemini';
 
 export const OPENROUTER_CHAT_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 export const DEFAULT_OPENROUTER_FREE_MODEL = 'openrouter/free';
 export const MODEL_TIMEOUT_MS = 25_000;
 export const TOTAL_OPENROUTER_BUDGET_MS = 45_000;
-export const MAX_CONTEXT_MESSAGES = 8;
-export const DEFAULT_MAX_OUTPUT_TOKENS = 1600;
+export const MAX_CONTEXT_MESSAGES = 10;
+export const DEFAULT_MAX_OUTPUT_TOKENS = 700;
 export const MAX_CHAT_MESSAGES = 20;
 export const MAX_CHAT_MESSAGE_CHARS = 1200;
+
+export function getMokoProviderReadiness(): {
+  activeProvider: MokoAiProvider;
+  openrouterConfigured: boolean;
+  openrouterModel: string;
+  geminiFreeTierCandidateConfigured: boolean;
+} {
+  let openrouterModel = DEFAULT_OPENROUTER_FREE_MODEL;
+  try {
+    openrouterModel = getConfiguredOpenRouterModel();
+  } catch {
+    openrouterModel = DEFAULT_OPENROUTER_FREE_MODEL;
+  }
+  return {
+    activeProvider: 'openrouter',
+    openrouterConfigured: Boolean(getConfiguredOpenRouterApiKey()),
+    openrouterModel,
+    geminiFreeTierCandidateConfigured: Boolean(getConfiguredGeminiApiKey()),
+  };
+}
 
 const PLACEHOLDER_KEY_PATTERN =
   /^(?:your[_-].*|replace[_-].*|placeholder.*|changeme|example|<[^>]+>)$/i;
@@ -135,10 +164,19 @@ const KEYBOARD_MASH_PATTERN =
   /(asdf|sdfg|dfgh|fghj|ghjk|hjkl|qwer|wert|erty|rtyu|tyui|yuio|uiop|zxcv|xcvb|cvbn|vbnm|qazw|wsxe)/i;
 
 const PURE_GREETING_PATTERN =
-  /^(?:hi+|hello+|hey+|yo+|hiya|greetings|namaste|good\s+(?:morning|afternoon|evening))[\s!?.]*$/i;
+  /^(?:hi+|hello+|hey+|yo+|hiya|greetings|namaste|good\s+(?:morning|afternoon|evening))(?:\s+(?:there|team|guys|all|everyone|moko(?:\s+(?:ai|studio))?))?[\s!?.]*$/i;
 
 const PURE_MATH_PATTERN =
   /^(?:what\s+is\s+|calculate\s+|compute\s+|solve\s+)?(?:\(?\s*[-+]?\d+(?:\.\d+)?\s*\)?(?:\s*[+\-*/^%x×÷=]\s*\(?\s*[-+]?\d+(?:\.\d+)?\s*\)?)+)\s*[=?]*$/i;
+
+const STUDIO_OR_PROJECT_SIGNAL_PATTERN =
+  /\b(web|site|website|webpage|ui|ux|design|brand|branding|logo|graphic|poster|video|reel|edit|editing|motion|creative|moko|studio|portfolio|project|service|services|price|pricing|quote|quotation|cost|contact|email|founder|prajwal|sarthak|atelier|clinova|retreat|nexora|noire|noiré|fuelhouse|app|landing\s*page|ecommerce|e-commerce|redesign|wireframe|prototype|inquiry|brief|collaborat\w+)\b/i;
+
+const OBVIOUS_TRIVIA_PATTERN =
+  /^(?:what(?:'s|\s+is)\s+the\s+capital\s+of|who\s+won\s+(?:the\s+)?\d*\s*(?:world\s+cup|oscars?|elections?)|when\s+was\s+.+\s+born|what\s+is\s+the\s+weather|tell\s+me\s+(?:a\s+)?(?:joke|riddle|story|poem)|solve\s+\d*x)/i;
+
+const OBVIOUS_NON_WEB_CODING_PATTERN =
+  /^(?:write|create|fix|debug|explain)\s+(?:a\s+|an\s+)?(?:python|java|c\+\+|cpp|rust|sql|bash|leetcode)\b|\binvert\s+a\s+binary\s+tree\b/i;
 
 const SECRET_LEAK_GUARD_PATTERNS: RegExp[] = [
   /sk-or-[a-zA-Z0-9_-]{12,}/,
@@ -446,6 +484,17 @@ function getContactFallbackPhrase(): string {
     : 'use the Inquiry section below or reach a co-founder directly';
 }
 
+const GENERIC_FILLER_OPENER_PATTERN =
+  /^(?:Absolutely|Of course|Certainly|Sure|Great question|That's a great question|Good question)[!.,:\s]+/i;
+
+function polishOutgoingReply(replyText: string): string {
+  const stripped = replyText.replace(GENERIC_FILLER_OPENER_PATTERN, '').trim();
+  if (stripped.length >= 20 && /^[A-Z0-9"']/.test(stripped)) {
+    return stripped;
+  }
+  return replyText;
+}
+
 function sanitizeOutgoingReply(replyText: string): string {
   const cleaned = replyText
     .replace(/<\/?(?:visitor_message|recent_context|policy_directive)>/gi, '')
@@ -456,7 +505,7 @@ function sanitizeOutgoingReply(replyText: string): string {
   if (SECRET_LEAK_GUARD_PATTERNS.some((pattern) => pattern.test(cleaned))) {
     return MOKO_PROMPT_INJECTION_REFUSAL;
   }
-  return cleaned;
+  return polishOutgoingReply(cleaned);
 }
 
 function scrubSafeText(raw: string): string {
@@ -803,19 +852,92 @@ export function parseOpenRouterResponse(params: {
   };
 }
 
+interface QuotaCooldownEntry {
+  keyFingerprint: string;
+  untilMs: number;
+  retryAfterSec: number;
+  dailyExhausted: boolean;
+}
+
+let activeOpenRouterCooldown: QuotaCooldownEntry | null = null;
+
+function fingerprintKey(apiKey: string): string {
+  return createHash('sha256').update(apiKey).digest('hex').slice(0, 16);
+}
+
+export function clearOpenRouterQuotaCooldown(): void {
+  activeOpenRouterCooldown = null;
+}
+
+export function parseRateLimitCooldownMs(
+  headers: Headers | undefined,
+  isDailyQuota: boolean,
+  nowMs = Date.now()
+): number {
+  if (headers) {
+    const retryAfterRaw = headers.get('retry-after')?.trim();
+    if (retryAfterRaw) {
+      const numericSec = Number(retryAfterRaw);
+      if (Number.isFinite(numericSec) && numericSec > 0) {
+        return Math.min(numericSec * 1000, 12 * 60 * 60 * 1000);
+      }
+      const dateMs = Date.parse(retryAfterRaw);
+      if (Number.isFinite(dateMs) && dateMs > nowMs) {
+        return Math.min(dateMs - nowMs, 12 * 60 * 60 * 1000);
+      }
+    }
+
+    const resetRaw = headers.get('x-ratelimit-reset')?.trim();
+    if (resetRaw) {
+      const numericReset = Number(resetRaw);
+      if (Number.isFinite(numericReset)) {
+        const resetMs = numericReset > 1e12 ? numericReset : numericReset * 1000;
+        if (resetMs > nowMs) {
+          return Math.min(resetMs - nowMs, 12 * 60 * 60 * 1000);
+        }
+      }
+    }
+  }
+
+  if (isDailyQuota) {
+    const nowDate = new Date(nowMs);
+    const nextUtcMidnight = Date.UTC(
+      nowDate.getUTCFullYear(),
+      nowDate.getUTCMonth(),
+      nowDate.getUTCDate() + 1,
+      0,
+      0,
+      0
+    );
+    return Math.min(Math.max(nextUtcMidnight - nowMs, 5 * 60 * 1000), 6 * 60 * 60 * 1000);
+  }
+
+  return 15_000;
+}
+
 function mapParsedOpenRouterFailure(
   effectiveStatus: number,
   diagnostics: OpenRouterResponseDiagnostics,
-  kind: string
+  kind: string,
+  responseHeaders?: Headers
 ): MokoChatServiceError {
   const diagSummary = formatDiagnosticSummary(diagnostics);
-  console.warn(`[mokoChatService] OpenRouter failure (${kind}): ${diagSummary}`);
-
   const detailLower = (diagnostics.errorMessage ?? '').toLowerCase();
+  const isDailyQuota = /free-models-per-day|daily\s*limit/i.test(detailLower);
   const isRateLimit =
     effectiveStatus === 429 ||
     diagnostics.errorCode === 429 ||
     /rate\s*limit|too\s*many\s*requests|free-models-per|temporarily\s*rate-limited/i.test(detailLower);
+
+  if (isDailyQuota) {
+    console.info(
+      `[mokoChatService] OpenRouter daily free quota reached: http=${diagnostics.httpStatus} id=${diagnostics.generationId ?? 'n/a'}`
+    );
+  } else if (isRateLimit) {
+    console.info(`[mokoChatService] OpenRouter rate limit (${kind}): ${diagSummary}`);
+  } else {
+    console.warn(`[mokoChatService] OpenRouter failure (${kind}): ${diagSummary}`);
+  }
 
   const isUnavailable =
     effectiveStatus === 404 ||
@@ -840,12 +962,27 @@ function mapParsedOpenRouterFailure(
     );
   }
 
-  if (isRateLimit) {
+  if (isDailyQuota) {
+    const cooldownMs = parseRateLimitCooldownMs(responseHeaders, true);
+    const retryAfterSec = Math.max(60, Math.ceil(cooldownMs / 1000));
     return new MokoChatServiceError(
-      'Moko AI has reached its temporary free-tier rate limit on OpenRouter. Please wait a few seconds and try again.',
+      `Moko AI's free daily AI allowance has been exhausted for today. Please ${getContactFallbackPhrase()}.`,
+      429,
+      false,
+      undefined,
+      { retryAfterSec, quotaExhausted: true }
+    );
+  }
+
+  if (isRateLimit) {
+    const cooldownMs = parseRateLimitCooldownMs(responseHeaders, false);
+    const retryAfterSec = Math.max(5, Math.ceil(cooldownMs / 1000));
+    return new MokoChatServiceError(
+      `Moko AI has reached a temporary free-tier rate limit on OpenRouter. Please wait ${retryAfterSec} seconds and try again.`,
       429,
       true,
-      diagSummary
+      diagSummary,
+      { retryAfterSec }
     );
   }
 
@@ -921,6 +1058,37 @@ async function callOpenRouterCompletion(params: {
       503,
       false,
       'config=missing_openrouter_api_key'
+    );
+  }
+
+  const keyFp = fingerprintKey(apiKey);
+  if (
+    activeOpenRouterCooldown &&
+    activeOpenRouterCooldown.keyFingerprint === keyFp &&
+    Date.now() < activeOpenRouterCooldown.untilMs
+  ) {
+    const remainingSec = Math.max(
+      1,
+      Math.ceil((activeOpenRouterCooldown.untilMs - Date.now()) / 1000)
+    );
+    console.info(
+      `[mokoChatService][${reqId}] Skipping OpenRouter call due to active ${activeOpenRouterCooldown.dailyExhausted ? 'daily-quota' : 'rate-limit'} cooldown (remainingSec=${remainingSec})`
+    );
+    if (activeOpenRouterCooldown.dailyExhausted) {
+      throw new MokoChatServiceError(
+        `Moko AI's free daily allowance has been exhausted for today. Please ${getContactFallbackPhrase()}.`,
+        429,
+        false,
+        undefined,
+        { retryAfterSec: remainingSec, quotaExhausted: true }
+      );
+    }
+    throw new MokoChatServiceError(
+      `Moko AI is temporarily rate-limited on OpenRouter. Please wait ${remainingSec} seconds and try again.`,
+      429,
+      true,
+      undefined,
+      { retryAfterSec: remainingSec }
     );
   }
 
@@ -1019,15 +1187,26 @@ async function callOpenRouterCompletion(params: {
       const mapped = mapParsedOpenRouterFailure(
         parsed.effectiveStatus,
         parsed.diagnostics,
-        parsed.parseFailureKind
+        parsed.parseFailureKind,
+        response.headers
       );
+
+      if (mapped.statusCode === 429) {
+        const cooldownMs = (mapped.retryAfterSec ?? (mapped.quotaExhausted ? 300 : 15)) * 1000;
+        activeOpenRouterCooldown = {
+          keyFingerprint: keyFp,
+          untilMs: Date.now() + cooldownMs,
+          retryAfterSec: mapped.retryAfterSec ?? Math.ceil(cooldownMs / 1000),
+          dailyExhausted: Boolean(mapped.quotaExhausted),
+        };
+        throw mapped;
+      }
 
       // Allow 1 fallback retry without reasoning param only if attempt 1 hit a 400 provider parameter mismatch or fast transient 502/503
       const canRetryParamMismatch =
         attempt === 1 && disableReasoning && parsed.effectiveStatus === 400;
       const canRetryTransient =
         mapped.retryable &&
-        mapped.statusCode !== 429 &&
         attempt < maxAttempts &&
         Date.now() - flowStart < 20_000;
 
@@ -1158,6 +1337,26 @@ export async function handleMokoChat(
     };
   }
 
+  // Deterministic Guard 6: Unambiguous non-studio coding/trivia requests with zero studio keywords (0 OpenRouter calls)
+  if (!STUDIO_OR_PROJECT_SIGNAL_PATTERN.test(latestUserMessage)) {
+    if (OBVIOUS_NON_WEB_CODING_PATTERN.test(latestUserMessage)) {
+      return {
+        reply: MOKO_CODING_REFUSAL,
+        decision: 'REJECTED',
+        category: 'CODING_NON_WEB',
+        model: configuredModel,
+      };
+    }
+    if (OBVIOUS_TRIVIA_PATTERN.test(latestUserMessage)) {
+      return {
+        reply: MOKO_MATH_OR_TRIVIA_REFUSAL,
+        decision: 'REJECTED',
+        category: 'GENERAL_KNOWLEDGE',
+        model: configuredModel,
+      };
+    }
+  }
+
   // Optional legacy test hook if explicitly injected via deps.classifyMessageJson
   let injectedClassification: MokoPolicyClassification | undefined;
   if (deps?.classifyMessageJson) {
@@ -1222,7 +1421,7 @@ export async function handleMokoChat(
     (async (params: { messages: OpenRouterMessage[] }) => {
       const res = await callOpenRouterCompletion({
         messages: params.messages,
-        temperature: 0.45,
+        temperature: 0.35,
         maxTokens: DEFAULT_MAX_OUTPUT_TOKENS,
         jsonMode: false,
         fetchFn: deps?.fetchFn,
