@@ -38,7 +38,10 @@ interface SerializedLedger {
   entries: InquiryLedgerEntry[];
 }
 
-const DEFAULT_LEDGER_FILE = path.resolve(process.cwd(), 'storage', 'inquiry-delivery-ledger.json');
+const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const DEFAULT_LEDGER_FILE = IS_SERVERLESS
+  ? path.join('/tmp', 'moko-studio', 'inquiry-delivery-ledger.json')
+  : path.resolve(process.cwd(), 'storage', 'inquiry-delivery-ledger.json');
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const DEDUP_WINDOW_MS = 10 * 60 * 1000;
 

@@ -1,3 +1,9 @@
+import { getConfiguredGeminiApiKey } from './geminiDiagnostics.ts';
+import {
+  getConfiguredOpenRouterApiKey,
+  getConfiguredOpenRouterModel,
+} from './mokoChatService.ts';
+
 export const WHATSAPP_DEFAULT_MESSAGE =
   "Hey Moko Studio! I'm interested in discussing a project. I'd like to know more about your services.";
 
@@ -245,9 +251,20 @@ export function getPublicContactConfig(): PublicContactConfig {
 export function getIntegrationStatus() {
   const emailDelivery = getEmailDeliveryConfig();
   const contacts = getPublicContactConfig();
+  let chatModel: string | null = null;
+  let chatModelError: string | undefined;
+  try {
+    chatModel = getConfiguredOpenRouterModel();
+  } catch (err) {
+    chatModelError = err instanceof Error ? err.message : 'Invalid OPENROUTER_MODEL';
+  }
 
   return {
-    aiConfigured: Boolean(envTrim('GEMINI_API_KEY')),
+    aiConfigured: Boolean(getConfiguredOpenRouterApiKey()) && !chatModelError,
+    aiProvider: 'openrouter',
+    chatModel,
+    ...(chatModelError ? { chatModelError } : {}),
+    inquiryAiConfigured: Boolean(getConfiguredGeminiApiKey()),
     emailConfigured: emailDelivery.configured,
     emailProvider: emailDelivery.provider,
     recipientConfigured: Boolean(resolveInquiryRecipientEmail()),

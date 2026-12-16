@@ -32,7 +32,7 @@ interface MokoAssistantProps {
 }
 
 const MAX_INPUT_CHARS = 1200;
-const CHAT_REQUEST_TIMEOUT_MS = 25_000;
+const CHAT_REQUEST_TIMEOUT_MS = 55_000;
 const GLASS_EASE = [0.16, 1, 0.3, 1] as const;
 
 function createGreetingMessage(): ChatMessage {
@@ -212,6 +212,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [errorState, setErrorState] = useState<{
     message: string;
+    diagnostic?: string;
     retryMessages: ChatMessage[];
     retryable: boolean;
   } | null>(null);
@@ -293,10 +294,24 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
       const looksLikeHtml =
         contentType.includes('text/html') || /^\s*(?:<!doctype|<html)\b/i.test(rawText);
 
-      let data: { reply?: string; error?: string; retryable?: boolean } | null = null;
+      let data: {
+        success?: boolean;
+        ok?: boolean;
+        reply?: string;
+        error?: string;
+        retryable?: boolean;
+        diagnostic?: string;
+      } | null = null;
       if (rawText && !looksLikeHtml) {
         try {
-          data = JSON.parse(rawText) as { reply?: string; error?: string; retryable?: boolean } | null;
+          data = JSON.parse(rawText) as {
+            success?: boolean;
+            ok?: boolean;
+            reply?: string;
+            error?: string;
+            retryable?: boolean;
+            diagnostic?: string;
+          } | null;
         } catch {
           data = null;
         }
@@ -306,18 +321,22 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
         setErrorState({
           message:
             'Your browser session or server preview intercepted this chat request. Please refresh the page and click Retry, or use the Inquiry section below.',
+          diagnostic: `http=${response.status} contentType=${contentType || 'unknown'} redirected=${String(response.redirected)}`,
           retryMessages: conversation,
           retryable: true,
         });
         return;
       }
 
-      if (!response.ok || !data?.reply) {
+      const replyText = typeof data?.reply === 'string' ? data.reply.trim() : '';
+      const explicitFailure = data?.success === false || data?.ok === false;
+      if (!response.ok || explicitFailure || !replyText) {
         const errorMessage =
           data?.error ||
           'Moko AI is temporarily unavailable right now. Please try again in a moment or use the Inquiry section below.';
         setErrorState({
           message: errorMessage,
+          diagnostic: data?.diagnostic,
           retryMessages: conversation,
           retryable: data?.retryable ?? response.status >= 500,
         });
@@ -327,7 +346,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
       const assistantReply: ChatMessage = {
         id: `assistant-${Date.now()}`,
         role: 'assistant',
-        text: data.reply,
+        text: replyText,
       };
       setMessages((prev) => [...prev, assistantReply]);
     } catch (err) {
@@ -607,6 +626,11 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                     className="p-4 rounded-[20px] bg-[#FFF5F4]/85 backdrop-blur-md text-light-on-error-container border border-[#BA1A1A]/20 shadow-[0_8px_20px_-8px_rgba(186,26,26,0.14)] text-xs font-body space-y-2.5"
                   >
                     <p className="leading-relaxed">{errorState.message}</p>
+                    {errorState.diagnostic && (
+                      <p className="font-mono text-[10.5px] leading-snug opacity-80 break-words">
+                        {errorState.diagnostic}
+                      </p>
+                    )}
                     <div className="flex flex-wrap items-center gap-2">
                       {errorState.retryable && (
                         <button

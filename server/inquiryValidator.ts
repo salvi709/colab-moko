@@ -1,5 +1,9 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { getPublicContactConfig } from './contactConfig.ts';
+import {
+  extractSafeGeminiErrorInfo,
+  getConfiguredGeminiApiKey,
+} from './geminiDiagnostics.ts';
 
 export type InquiryValidationStatus = 'ACCEPT' | 'CLARIFICATION_REQUIRED' | 'REJECT';
 
@@ -544,10 +548,11 @@ Message: ${cleanMessage}
   const callModel =
     deps?.generateClassificationJson ??
     (async (prompt: string) => {
-      const apiKey = process.env.GEMINI_API_KEY?.trim();
+      const apiKey = getConfiguredGeminiApiKey();
       if (!apiKey) {
+        console.error('[inquiryValidator] Server configuration error: GEMINI_API_KEY is missing or unset.');
         throw new InquiryValidatorServiceError(
-          `Inquiry verification is unavailable right now because the Gemini API key is not configured. Your details are preserved—please ${getDirectContactPhrase()}.`,
+          `Inquiry verification is unavailable right now because the server AI configuration is missing. Your details are preserved—please ${getDirectContactPhrase()}.`,
           503,
           false
         );
@@ -665,14 +670,14 @@ Message: ${cleanMessage}
       return normalized;
     } catch (err) {
       lastError = err;
-      const status =
-        err && typeof err === 'object' && 'status' in err && typeof err.status === 'number'
-          ? err.status
-          : err instanceof InquiryValidatorServiceError
-            ? err.statusCode
-            : 502;
+      const info = extractSafeGeminiErrorInfo(err);
+      const status = err instanceof InquiryValidatorServiceError ? err.statusCode : info.httpStatus;
 
-      console.warn('[inquiryValidator] Gemini validation attempt failed with status:', status);
+      console.warn(
+        `[inquiryValidator] Gemini validation failed: status=${status} providerStatus=${info.providerStatus}${
+          info.providerReason ? ` reason=${info.providerReason}` : ''
+        } detail="${info.safeSummary}"`
+      );
 
       if (err instanceof InquiryValidatorServiceError && !err.retryable) {
         throw err;
@@ -680,16 +685,32 @@ Message: ${cleanMessage}
 
       if (status === 429) {
         throw new InquiryValidatorServiceError(
-          'Our verification service is experiencing high traffic right now. Please wait a few seconds and try again.',
+          'Our verification service is temporarily rate-limited or over quota. Please wait a few seconds and try again.',
           429,
           true
         );
       }
 
-      if (status === 400 || status === 403) {
+      if (status === 400 && !info.isInvalidApiKey) {
         throw new InquiryValidatorServiceError(
-          `Inquiry verification is currently unavailable because the configured Gemini API key lacks permission or active billing. Your details are preserved—please ${getDirectContactPhrase()}.`,
+          `Inquiry verification encountered an invalid request or model configuration. Your details are preserved—please ${getDirectContactPhrase()}.`,
+          502,
+          false
+        );
+      }
+
+      if (status === 401 || status === 403 || (status === 400 && info.isInvalidApiKey)) {
+        throw new InquiryValidatorServiceError(
+          `Inquiry verification is unavailable due to a server API key, project permission, or access restriction. Your details are preserved—please ${getDirectContactPhrase()}.`,
           503,
+          false
+        );
+      }
+
+      if (status === 404) {
+        throw new InquiryValidatorServiceError(
+          `The configured verification model is currently unavailable. Your details are preserved—please ${getDirectContactPhrase()}.`,
+          502,
           false
         );
       }
