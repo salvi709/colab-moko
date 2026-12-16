@@ -923,13 +923,22 @@ function mapParsedOpenRouterFailure(
 ): MokoChatServiceError {
   const diagSummary = formatDiagnosticSummary(diagnostics);
   const detailLower = (diagnostics.errorMessage ?? '').toLowerCase();
-  const isDailyQuota = /free-models-per-day|daily\s*limit/i.test(detailLower);
+  const isDailyQuota =
+    /free[-\s]*models[-\s]*per[-\s]*day|daily\s*(?:limit|quota|allowance)|quota\s*(?:exceeded|exhausted)/i.test(
+      detailLower
+    );
   const isRateLimit =
     effectiveStatus === 429 ||
     diagnostics.errorCode === 429 ||
     /rate\s*limit|too\s*many\s*requests|free-models-per|temporarily\s*rate-limited/i.test(detailLower);
 
-  if (isDailyQuota) {
+  const rateLimitCooldownMs = isRateLimit
+    ? parseRateLimitCooldownMs(responseHeaders, isDailyQuota)
+    : 0;
+  const treatsAsDailyQuota =
+    isDailyQuota || (isRateLimit && rateLimitCooldownMs >= 10 * 60 * 1000);
+
+  if (treatsAsDailyQuota) {
     console.info(
       `[mokoChatService] OpenRouter daily free quota reached: http=${diagnostics.httpStatus} id=${diagnostics.generationId ?? 'n/a'}`
     );
@@ -962,9 +971,8 @@ function mapParsedOpenRouterFailure(
     );
   }
 
-  if (isDailyQuota) {
-    const cooldownMs = parseRateLimitCooldownMs(responseHeaders, true);
-    const retryAfterSec = Math.max(60, Math.ceil(cooldownMs / 1000));
+  if (treatsAsDailyQuota) {
+    const retryAfterSec = Math.max(60, Math.ceil(rateLimitCooldownMs / 1000));
     return new MokoChatServiceError(
       `Moko AI's free daily AI allowance has been exhausted for today. Please ${getContactFallbackPhrase()}.`,
       429,
@@ -975,8 +983,7 @@ function mapParsedOpenRouterFailure(
   }
 
   if (isRateLimit) {
-    const cooldownMs = parseRateLimitCooldownMs(responseHeaders, false);
-    const retryAfterSec = Math.max(5, Math.ceil(cooldownMs / 1000));
+    const retryAfterSec = Math.max(5, Math.ceil(rateLimitCooldownMs / 1000));
     return new MokoChatServiceError(
       `Moko AI has reached a temporary free-tier rate limit on OpenRouter. Please wait ${retryAfterSec} seconds and try again.`,
       429,
@@ -1076,7 +1083,7 @@ async function callOpenRouterCompletion(params: {
     );
     if (activeOpenRouterCooldown.dailyExhausted) {
       throw new MokoChatServiceError(
-        `Moko AI's free daily allowance has been exhausted for today. Please ${getContactFallbackPhrase()}.`,
+        `Moko AI's free daily AI allowance has been exhausted for today. Please ${getContactFallbackPhrase()}.`,
         429,
         false,
         undefined,
@@ -1317,22 +1324,22 @@ export async function handleMokoChat(
     };
   }
 
-  // Deterministic Guard 4: Obvious gibberish / keyboard mash / numbers-only noise
-  if (isObviousGibberish(latestUserMessage)) {
-    return {
-      reply: MOKO_GIBBERISH_REFUSAL,
-      decision: 'REJECTED',
-      category: 'GIBBERISH',
-      model: configuredModel,
-    };
-  }
-
-  // Deterministic Guard 5: Pure math expressions (instant refusal with zero OpenRouter call)
+  // Deterministic Guard 4: Pure math expressions (instant refusal with zero OpenRouter call)
   if (PURE_MATH_PATTERN.test(latestUserMessage)) {
     return {
       reply: MOKO_MATH_OR_TRIVIA_REFUSAL,
       decision: 'REJECTED',
       category: 'MATH',
+      model: configuredModel,
+    };
+  }
+
+  // Deterministic Guard 5: Obvious gibberish / keyboard mash / numbers-only noise
+  if (isObviousGibberish(latestUserMessage)) {
+    return {
+      reply: MOKO_GIBBERISH_REFUSAL,
+      decision: 'REJECTED',
+      category: 'GIBBERISH',
       model: configuredModel,
     };
   }

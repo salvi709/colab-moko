@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   useId,
+  useCallback,
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
@@ -56,12 +57,57 @@ interface ContactSectionProps {
 
 type InquiryStatus = 'ACCEPT' | 'CLARIFICATION_REQUIRED' | 'REJECT';
 
+type EnhancementOutcome = 'ENHANCED' | 'NEEDS_CLARIFICATION' | 'SAFETY_BLOCK' | 'NOOP';
+
 interface ValidationFeedback {
   status: InquiryStatus;
   category: string;
   confidence: number;
   reason: string;
   suggested_message: string;
+}
+
+interface EnhancementResult {
+  outcome: EnhancementOutcome;
+  enhancedDescription: string;
+  clarificationMessage: string;
+  category: string;
+  reason: string;
+}
+
+const ENHANCE_TYPING_DEBOUNCE_MS = 950;
+const ENHANCE_SERVICE_DEBOUNCE_MS = 260;
+
+function isIncrementalEditOfGenerated(nextText: string, generatedText: string): boolean {
+  const next = nextText.trim();
+  const gen = generatedText.trim();
+  if (!next || !gen) return false;
+  if (next === gen) return false;
+
+  const lowerNext = next.toLowerCase();
+  const lowerGen = gen.toLowerCase();
+
+  if (lowerNext.length >= 12) {
+    for (let i = 0; i <= lowerNext.length - 12; i += 6) {
+      if (lowerGen.includes(lowerNext.slice(i, i + 12))) {
+        return true;
+      }
+    }
+    if (lowerGen.includes(lowerNext.slice(-12))) {
+      return true;
+    }
+  }
+
+  const genWords = new Set(lowerGen.match(/[a-z]{3,}/g) ?? []);
+  const nextWords = lowerNext.match(/[a-z]{3,}/g) ?? [];
+  if (nextWords.length >= 3 && genWords.size > 0) {
+    const shared = nextWords.filter((w) => genWords.has(w)).length;
+    if (shared / nextWords.length >= 0.45) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 interface InquiryOptionItem {
@@ -358,6 +404,10 @@ export function ContactSection({
   const [retryableError, setRetryableError] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'submitting'>('idle');
   const [validationFeedback, setValidationFeedback] = useState<ValidationFeedback | null>(null);
+  const [enhancePhase, setEnhancePhase] = useState<'idle' | 'enhancing'>('idle');
+  const [enhanceStatusMessage, setEnhanceStatusMessage] = useState<string>('');
+  const [enhanceStatusTone, setEnhanceStatusTone] = useState<'neutral' | 'ready' | 'warn'>('neutral');
+  const [enhanceQuotaExhausted, setEnhanceQuotaExhausted] = useState(false);
   const [submittedRecord, setSubmittedRecord] = useState<{
     inquiryId: string;
     category: string;
@@ -368,6 +418,17 @@ export function ContactSection({
 
   const pendingInquiryIdRef = useRef<string | null>(null);
   const inFlightSubmitRef = useRef(false);
+  const messageRef = useRef('');
+  const inquiryTypeRef = useRef('');
+  const originalInputRef = useRef('');
+  const lastGeneratedTextRef = useRef<string | null>(null);
+  const manualEditLockRef = useRef(false);
+  const enhanceQuotaExhaustedRef = useRef(false);
+  const debounceTimerRef = useRef<number | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const requestSeqRef = useRef(0);
+  const resultCacheRef = useRef<Map<string, EnhancementResult>>(new Map());
+  const inFlightRequestKeyRef = useRef<string | null>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const messageInputRef = useRef<HTMLTextAreaElement>(null);
@@ -378,6 +439,31 @@ export function ContactSection({
   const clearPendingInquiryId = () => {
     pendingInquiryIdRef.current = null;
   };
+
+  const cancelPendingEnhancement = useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    inFlightRequestKeyRef.current = null;
+    requestSeqRef.current += 1;
+    setEnhancePhase('idle');
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+      }
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -427,15 +513,279 @@ export function ContactSection({
     return () => mm.revert();
   }, []);
 
+  const applyEnhancementResult = useCallback(
+    (
+      result: EnhancementResult,
+      sentSource: string,
+      sentService: string
+    ) => {
+      if (manualEditLockRef.current) return;
+      if (inquiryTypeRef.current !== sentService) return;
+
+      const currentTrimmed = messageRef.current.trim();
+      const canUpdateTextarea =
+        sentSource === ''
+          ? currentTrimmed === '' || messageRef.current === lastGeneratedTextRef.current
+          : currentTrimmed === sentSource || messageRef.current === lastGeneratedTextRef.current;
+
+      if (!canUpdateTextarea) return;
+
+      if (result.outcome === 'ENHANCED' && result.enhancedDescription) {
+        lastGeneratedTextRef.current = result.enhancedDescription;
+        messageRef.current = result.enhancedDescription;
+        setMessage(result.enhancedDescription);
+        clearPendingInquiryId();
+        setEnhanceStatusMessage('Refined with AI — feel free to edit anything above.');
+        setEnhanceStatusTone('ready');
+      } else if (result.outcome === 'NEEDS_CLARIFICATION' && result.clarificationMessage) {
+        setEnhanceStatusMessage(result.clarificationMessage);
+        setEnhanceStatusTone('neutral');
+      } else if (result.outcome === 'SAFETY_BLOCK' && result.clarificationMessage) {
+        setEnhanceStatusMessage(result.clarificationMessage);
+        setEnhanceStatusTone('warn');
+      }
+    },
+    []
+  );
+
+  const scheduleEnhancement = useCallback(
+    (targetService: string, sourceText: string, delayMs: number) => {
+      cancelPendingEnhancement();
+
+      if (manualEditLockRef.current || enhanceQuotaExhaustedRef.current || inFlightSubmitRef.current) {
+        return;
+      }
+
+      const trimmedSource = sourceText.trim();
+      if (!trimmedSource && !targetService) {
+        setEnhanceStatusMessage('');
+        setEnhanceStatusTone('neutral');
+        return;
+      }
+
+      const cacheKey = `${targetService}::${trimmedSource}`;
+      const cached = resultCacheRef.current.get(cacheKey);
+      if (cached) {
+        applyEnhancementResult(cached, trimmedSource, targetService);
+        return;
+      }
+
+      const scheduledSeq = requestSeqRef.current;
+
+      debounceTimerRef.current = window.setTimeout(() => {
+        debounceTimerRef.current = null;
+
+        if (
+          scheduledSeq !== requestSeqRef.current ||
+          manualEditLockRef.current ||
+          enhanceQuotaExhaustedRef.current ||
+          inFlightSubmitRef.current
+        ) {
+          return;
+        }
+
+        if (
+          originalInputRef.current.trim() !== trimmedSource ||
+          inquiryTypeRef.current !== targetService
+        ) {
+          return;
+        }
+
+        if (inFlightRequestKeyRef.current === cacheKey) {
+          return;
+        }
+
+        const controller = new AbortController();
+        abortControllerRef.current = controller;
+        inFlightRequestKeyRef.current = cacheKey;
+        const activeSeq = ++requestSeqRef.current;
+        setEnhancePhase('enhancing');
+        setEnhanceStatusMessage('');
+
+        const timeoutId = window.setTimeout(() => controller.abort(), CLIENT_REQUEST_TIMEOUT_MS);
+
+        void (async () => {
+          try {
+            // Send only selected service and inquiry draft (never personal contact details)
+            const res = await fetch('/api/inquiries/validate', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+              },
+              signal: controller.signal,
+              body: JSON.stringify({
+                inquiryType: targetService || undefined,
+                message: trimmedSource,
+              }),
+            });
+
+            if (activeSeq !== requestSeqRef.current || controller.signal.aborted) {
+              return;
+            }
+
+            const contentType = res.headers.get('content-type') || '';
+            const rawText = await res.text();
+            const looksLikeHtml =
+              contentType.includes('text/html') || /^\s*(?:<!doctype|<html)\b/i.test(rawText);
+
+            let data: {
+              ok?: boolean;
+              enhancement?: EnhancementResult;
+              error?: string;
+              retryable?: boolean;
+              quotaExhausted?: boolean;
+              aiUnavailable?: boolean;
+            } | null = null;
+
+            if (rawText && !looksLikeHtml) {
+              try {
+                data = JSON.parse(rawText) as {
+                  ok?: boolean;
+                  enhancement?: EnhancementResult;
+                  error?: string;
+                  retryable?: boolean;
+                  quotaExhausted?: boolean;
+                  aiUnavailable?: boolean;
+                } | null;
+              } catch {
+                data = null;
+              }
+            }
+
+            if (res.redirected || looksLikeHtml || !data) {
+              setEnhanceStatusMessage(
+                'AI writing assistance is temporarily unavailable—your description is preserved and ready to send.'
+              );
+              setEnhanceStatusTone('neutral');
+              return;
+            }
+
+            if (!res.ok || !data.ok || !data.enhancement) {
+              if (
+                data.quotaExhausted ||
+                data.aiUnavailable ||
+                res.status === 429 ||
+                (res.status === 503 && data.retryable === false)
+              ) {
+                enhanceQuotaExhaustedRef.current = true;
+                setEnhanceQuotaExhausted(true);
+              }
+              setEnhanceStatusMessage(
+                data.error ||
+                  'AI writing assistance is unavailable right now—your description is preserved and ready to send.'
+              );
+              setEnhanceStatusTone('neutral');
+              return;
+            }
+
+            resultCacheRef.current.set(cacheKey, data.enhancement);
+            applyEnhancementResult(data.enhancement, trimmedSource, targetService);
+          } catch (err) {
+            if (activeSeq !== requestSeqRef.current || controller.signal.aborted) {
+              return;
+            }
+            const isTimeout = err instanceof Error && err.name === 'AbortError';
+            setEnhanceStatusMessage(
+              isTimeout
+                ? 'AI writing assistance timed out—your description is preserved and ready to send.'
+                : 'AI writing assistance is unavailable right now—your description is preserved and ready to send.'
+            );
+            setEnhanceStatusTone('neutral');
+          } finally {
+            window.clearTimeout(timeoutId);
+            if (abortControllerRef.current === controller) {
+              abortControllerRef.current = null;
+            }
+            if (inFlightRequestKeyRef.current === cacheKey) {
+              inFlightRequestKeyRef.current = null;
+            }
+            if (activeSeq === requestSeqRef.current) {
+              setEnhancePhase('idle');
+            }
+          }
+        })();
+      }, delayMs);
+    },
+    [applyEnhancementResult, cancelPendingEnhancement]
+  );
+
+  const handleServiceChange = useCallback(
+    (nextType: string) => {
+      setInquiryType(nextType);
+      inquiryTypeRef.current = nextType;
+      clearPendingInquiryId();
+      if (error) setError('');
+      if (validationFeedback) setValidationFeedback(null);
+
+      // Respect manual edits the visitor already made to an AI-generated description
+      if (manualEditLockRef.current) {
+        return;
+      }
+
+      scheduleEnhancement(nextType, originalInputRef.current, ENHANCE_SERVICE_DEBOUNCE_MS);
+    },
+    [error, scheduleEnhancement, validationFeedback]
+  );
+
+  const handleMessageChange = useCallback(
+    (nextValue: string) => {
+      setMessage(nextValue);
+      messageRef.current = nextValue;
+      clearPendingInquiryId();
+      if (error) setError('');
+      if (validationFeedback) setValidationFeedback(null);
+
+      if (nextValue.trim() === '') {
+        lastGeneratedTextRef.current = null;
+        manualEditLockRef.current = false;
+        originalInputRef.current = '';
+        setEnhanceStatusMessage('');
+        setEnhanceStatusTone('neutral');
+        cancelPendingEnhancement();
+        return;
+      }
+
+      if (lastGeneratedTextRef.current !== null) {
+        if (nextValue === lastGeneratedTextRef.current) {
+          return;
+        }
+        if (isIncrementalEditOfGenerated(nextValue, lastGeneratedTextRef.current)) {
+          // Visitor manually edited the AI-generated text: lock auto-enhancement so edits are never overwritten
+          manualEditLockRef.current = true;
+          originalInputRef.current = nextValue;
+          setEnhanceStatusMessage('');
+          setEnhanceStatusTone('neutral');
+          cancelPendingEnhancement();
+          return;
+        }
+        // Visitor replaced the generated text wholesale with their own new draft
+        lastGeneratedTextRef.current = null;
+        manualEditLockRef.current = false;
+      }
+
+      originalInputRef.current = nextValue;
+      setEnhanceStatusMessage('');
+      setEnhanceStatusTone('neutral');
+      scheduleEnhancement(inquiryTypeRef.current, nextValue, ENHANCE_TYPING_DEBOUNCE_MS);
+    },
+    [cancelPendingEnhancement, error, scheduleEnhancement, validationFeedback]
+  );
+
   useEffect(() => {
     const normalized = normalizePreselectedService(preselectedDiscipline);
     if (normalized) {
       setInquiryType(normalized);
+      inquiryTypeRef.current = normalized;
       setSubmittedRecord(null);
       setValidationFeedback(null);
       clearPendingInquiryId();
+      if (!manualEditLockRef.current && messageRef.current.trim() === '') {
+        scheduleEnhancement(normalized, '', ENHANCE_SERVICE_DEBOUNCE_MS);
+      }
     }
-  }, [preselectedDiscipline]);
+  }, [preselectedDiscipline, scheduleEnhancement]);
 
   useEffect(() => {
     if (openComposerSignal > 0) {
@@ -448,10 +798,12 @@ export function ContactSection({
   }, [openComposerSignal]);
 
   const isBusy = phase !== 'idle';
+  const isEnhancing = enhancePhase === 'enhancing';
 
   const runUnifiedSubmit = async () => {
     if (inFlightSubmitRef.current) return;
 
+    cancelPendingEnhancement();
     setError('');
     setRetryableError(false);
     setValidationFeedback(null);
@@ -611,19 +963,28 @@ export function ContactSection({
   };
 
   const handleReset = () => {
+    cancelPendingEnhancement();
     clearPendingInquiryId();
     setSubmittedRecord(null);
     setFullName('');
     setEmail('');
     setPhone('');
     setInquiryType('');
+    inquiryTypeRef.current = '';
     setBudget('');
     setTimeline('');
     setMessage('');
+    messageRef.current = '';
+    originalInputRef.current = '';
+    lastGeneratedTextRef.current = null;
+    manualEditLockRef.current = false;
     setWebsite('');
     setError('');
     setRetryableError(false);
     setValidationFeedback(null);
+    setEnhanceStatusMessage('');
+    setEnhanceStatusTone('neutral');
+    setEnhancePhase('idle');
     setPhase('idle');
   };
 
@@ -894,7 +1255,7 @@ export function ContactSection({
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#F4F4F1] px-2.5 py-0.5 font-mono text-[10px] text-[#525252] uppercase tracking-wider">
                       <Sparkles className="w-2.5 h-2.5 text-[#E11D48]" aria-hidden="true" />
-                      AI Brief Screening
+                      AI Writing Assist
                     </span>
                   </div>
                   <span className="font-mono text-mono-sm text-[#737373] uppercase">
@@ -1053,12 +1414,7 @@ export function ContactSection({
                   <InquiryTypeSelect
                     value={inquiryType}
                     disabled={isBusy}
-                    onChange={(nextType) => {
-                      setInquiryType(nextType);
-                      clearPendingInquiryId();
-                      if (error) setError('');
-                      if (validationFeedback) setValidationFeedback(null);
-                    }}
+                    onChange={handleServiceChange}
                   />
                 </div>
 
@@ -1117,17 +1473,57 @@ export function ContactSection({
                     maxLength={2500}
                     value={message}
                     disabled={isBusy}
-                    onChange={(e) => {
-                      setMessage(e.target.value);
-                      clearPendingInquiryId();
-                      if (error) setError('');
-                      if (validationFeedback) setValidationFeedback(null);
-                    }}
+                    onChange={(e) => handleMessageChange(e.target.value)}
                     placeholder="Share what you are building, your goals, and any key deliverables. A brief outline is completely fine."
                     required
                     aria-required="true"
                     className="w-full rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 resize-y disabled:opacity-60"
                   />
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="min-h-[20px] flex items-center gap-1.5 px-1 text-xs font-body text-[#525252]"
+                  >
+                    {isEnhancing ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-[#E11D48]" aria-hidden="true" />
+                        <span>AI is helping refine your description...</span>
+                      </>
+                    ) : enhanceStatusMessage ? (
+                      <>
+                        <Sparkles
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            enhanceStatusTone === 'ready'
+                              ? 'text-[#0F766E]'
+                              : enhanceStatusTone === 'warn'
+                                ? 'text-[#E11D48]'
+                                : 'text-[#E11D48]/80'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className={
+                            enhanceStatusTone === 'ready'
+                              ? 'text-[#0F766E]'
+                              : enhanceStatusTone === 'warn'
+                                ? 'text-[#9F1239]'
+                                : 'text-[#525252]'
+                          }
+                        >
+                          {enhanceStatusMessage}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-3.5 h-3.5 shrink-0 text-[#E11D48]/70" aria-hidden="true" />
+                        <span className="text-[#737373]">
+                          {enhanceQuotaExhausted
+                            ? 'AI enhancement limit reached for now—you can type and send your inquiry normally.'
+                            : 'Select a service or pause typing to let AI refine your description.'}
+                        </span>
+                      </>
+                    )}
+                  </div>
                 </label>
 
                 <Magnetic strength={0.16} className="w-full">

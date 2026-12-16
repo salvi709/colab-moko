@@ -412,8 +412,11 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
 
   const handleReset = () => {
     if (isLoading || inFlightRef.current) return;
-    setMessages([createGreetingMessage()]);
-    setErrorState(null);
+    const greeting = createGreetingMessage();
+    setMessages([greeting]);
+    setErrorState((prev) =>
+      prev?.quotaExhausted ? { ...prev, retryMessages: [greeting] } : null
+    );
     setInputValue('');
   };
 

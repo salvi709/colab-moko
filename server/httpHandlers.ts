@@ -6,8 +6,10 @@ import {
 } from './inquiryOrchestrator.ts';
 import {
   DEFAULT_STATUS_MESSAGES,
-  evaluateInquiryWithGemini,
+  enhanceInquiryWithGemini,
   InquiryValidatorServiceError,
+  normalizeAllowedService,
+  runSubmissionSafetyGuards,
   sanitizeField,
   sanitizeMultilineField,
   validateInquiryFormFields,
@@ -347,34 +349,45 @@ export async function handleInquiryValidateRequest(
     return;
   }
 
-  const inquiryType = sanitizeField(body.inquiryType, 80);
+  const rawType = sanitizeField(body.inquiryType, 80);
+  const inquiryType = normalizeAllowedService(rawType) || rawType;
   const message = sanitizeMultilineField(body.message, 2500);
-  if (!message) {
+  if (!message && !inquiryType) {
     sendJson(res, 400, {
       ok: false,
-      error: 'Please enter a brief description of what you are looking to create.',
+      error: 'Please select a service or enter a brief project description.',
       retryable: false,
     });
     return;
   }
 
   try {
-    const validation = await evaluateInquiryWithGemini({ inquiryType, message });
-    sendJson(res, 200, { ok: true, validation });
+    const enhancement = await enhanceInquiryWithGemini({ inquiryType, message });
+    sendJson(res, 200, { ok: true, enhancement });
   } catch (err) {
     if (err instanceof InquiryValidatorServiceError) {
-      sendJson(res, err.statusCode, {
-        ok: false,
-        error: err.message,
-        retryable: err.retryable,
-      });
+      const extraHeaders = err.retryAfterSec
+        ? { 'Retry-After': String(err.retryAfterSec) }
+        : undefined;
+      sendJson(
+        res,
+        err.statusCode,
+        {
+          ok: false,
+          error: err.message,
+          retryable: err.retryable,
+          ...(err.quotaExhausted ? { quotaExhausted: true } : {}),
+          ...(err.aiUnavailable ? { aiUnavailable: true } : {}),
+        },
+        extraHeaders
+      );
       return;
     }
 
-    console.error('[api/inquiries/validate] Unexpected validation error');
+    console.error('[api/inquiries/validate] Unexpected enhancement error');
     sendJson(res, 503, {
       ok: false,
-      error: 'Unable to verify your inquiry right now. Please try again in a moment.',
+      error: 'AI writing assistance is temporarily unavailable right now—your description is preserved and ready to send.',
       retryable: true,
     });
   }
@@ -438,30 +451,17 @@ export async function handleInquirySubmitRequest(
       suggested_message: DEFAULT_STATUS_MESSAGES.ACCEPT,
     };
   } else {
-    try {
-      validation = await evaluateInquiryWithGemini({
-        inquiryType: submission.inquiryType,
-        message: submission.message,
-      });
-    } catch (err) {
-      if (err instanceof InquiryValidatorServiceError) {
-        sendJson(res, err.statusCode, {
-          ok: false,
-          saved: false,
-          error: err.message,
-          retryable: err.retryable,
-        });
-        return;
-      }
-
-      console.error('[api/inquiries] Unexpected validation error');
-      sendJson(res, 503, {
-        ok: false,
-        saved: false,
-        error: 'Unable to verify your inquiry right now. Please try again in a moment.',
-        retryable: true,
-      });
-      return;
+    const safetyBlock = runSubmissionSafetyGuards(submission.message);
+    if (safetyBlock) {
+      validation = safetyBlock;
+    } else {
+      validation = {
+        status: 'ACCEPT',
+        category: submission.inquiryType || 'Studio Inquiry',
+        confidence: 0.95,
+        reason: 'Inquiry passed submission safety checks.',
+        suggested_message: DEFAULT_STATUS_MESSAGES.ACCEPT,
+      };
     }
   }
 
