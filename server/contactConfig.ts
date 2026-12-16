@@ -42,6 +42,19 @@ export type EmailDeliveryConfig =
       missingReason: string;
     };
 
+export type GoogleSheetsDeliveryConfig =
+  | {
+      configured: true;
+      provider: 'google-apps-script';
+      scriptUrl: string;
+      secret?: string;
+    }
+  | {
+      configured: false;
+      provider: 'unconfigured';
+      missingReason: string;
+    };
+
 const OBVIOUS_PLACEHOLDER_PATTERNS = [
   /^0+$/,
   /^1+$/,
@@ -144,7 +157,56 @@ function sanitizeResendFromHeader(rawFrom: string): string | null {
 }
 
 export function resolveInquiryRecipientEmail(): string | null {
-  return sanitizeHeaderEmail(envTrim('INQUIRY_RECIPIENT_EMAIL'));
+  const configured = envTrim('INQUIRY_RECIPIENT_EMAIL');
+  if (configured) {
+    return sanitizeHeaderEmail(configured);
+  }
+  return DEFAULT_STUDIO_EMAIL;
+}
+
+export function getGoogleSheetsDeliveryConfig(): GoogleSheetsDeliveryConfig {
+  const rawUrl = envTrim('GOOGLE_APPS_SCRIPT_URL');
+  if (!rawUrl || isPlaceholderSecret(rawUrl)) {
+    return {
+      configured: false,
+      provider: 'unconfigured',
+      missingReason: 'GOOGLE_APPS_SCRIPT_URL is not configured.',
+    };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return {
+      configured: false,
+      provider: 'unconfigured',
+      missingReason:
+        'GOOGLE_APPS_SCRIPT_URL must be a valid HTTPS Apps Script Web App URL ending in /exec.',
+    };
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const isAllowedHost =
+    host === 'script.google.com' || host === 'script.googleusercontent.com';
+  if (parsed.protocol !== 'https:' || !isAllowedHost || !parsed.pathname.endsWith('/exec')) {
+    return {
+      configured: false,
+      provider: 'unconfigured',
+      missingReason:
+        'GOOGLE_APPS_SCRIPT_URL must be an HTTPS script.google.com URL ending in /exec.',
+    };
+  }
+
+  const rawSecret = envTrim('GOOGLE_APPS_SCRIPT_SECRET');
+  const secret = rawSecret && !isPlaceholderSecret(rawSecret) ? rawSecret : undefined;
+
+  return {
+    configured: true,
+    provider: 'google-apps-script',
+    scriptUrl: rawUrl,
+    ...(secret ? { secret } : {}),
+  };
 }
 
 export function getEmailDeliveryConfig(): EmailDeliveryConfig {
@@ -250,21 +312,46 @@ export function getPublicContactConfig(): PublicContactConfig {
 
 export function getIntegrationStatus() {
   const emailDelivery = getEmailDeliveryConfig();
+  const sheetsDelivery = getGoogleSheetsDeliveryConfig();
   const contacts = getPublicContactConfig();
+  const openrouterConfigured = Boolean(getConfiguredOpenRouterApiKey());
+  const geminiConfigured = Boolean(getConfiguredGeminiApiKey());
+
   let chatModel: string | null = null;
   let chatModelError: string | undefined;
-  try {
-    chatModel = getConfiguredOpenRouterModel();
-  } catch (err) {
-    chatModelError = err instanceof Error ? err.message : 'Invalid OPENROUTER_MODEL';
+  if (openrouterConfigured) {
+    try {
+      chatModel = getConfiguredOpenRouterModel();
+    } catch (err) {
+      chatModelError = err instanceof Error ? err.message : 'Invalid OPENROUTER_MODEL';
+    }
+  } else if (geminiConfigured) {
+    chatModel = 'gemini-3.5-flash-lite';
+  } else {
+    try {
+      chatModel = getConfiguredOpenRouterModel();
+    } catch (err) {
+      chatModelError = err instanceof Error ? err.message : 'Invalid OPENROUTER_MODEL';
+    }
   }
 
+  const aiProvider = openrouterConfigured
+    ? 'openrouter'
+    : geminiConfigured
+      ? 'gemini'
+      : 'unconfigured';
+
   return {
-    aiConfigured: Boolean(getConfiguredOpenRouterApiKey()) && !chatModelError,
-    aiProvider: 'openrouter',
+    aiConfigured: (openrouterConfigured && !chatModelError) || geminiConfigured,
+    aiProvider,
     chatModel,
     ...(chatModelError ? { chatModelError } : {}),
-    inquiryAiConfigured: Boolean(getConfiguredGeminiApiKey()),
+    inquiryAiConfigured: geminiConfigured || (openrouterConfigured && !chatModelError),
+    aiEnhancementModel: geminiConfigured ? 'gemini-3.5-flash-lite' : chatModel,
+    sheetsConfigured: sheetsDelivery.configured,
+    sheetsProvider: sheetsDelivery.provider,
+    sheetsSecretConfigured: Boolean(sheetsDelivery.configured && sheetsDelivery.secret),
+    ...(sheetsDelivery.configured === false ? { sheetsReason: sheetsDelivery.missingReason } : {}),
     emailConfigured: emailDelivery.configured,
     emailProvider: emailDelivery.provider,
     recipientConfigured: Boolean(resolveInquiryRecipientEmail()),

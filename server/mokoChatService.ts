@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { GoogleGenAI } from '@google/genai';
 import {
   buildStudioSystemPrompt,
   MOKO_CLARIFICATION_REPLY,
@@ -7,7 +8,10 @@ import {
   MOKO_OUT_OF_SCOPE_REPLY,
 } from '../src/data/studioKnowledge.ts';
 import { getPublicContactConfig } from './contactConfig.ts';
-import { getConfiguredGeminiApiKey } from './geminiDiagnostics.ts';
+import {
+  extractSafeGeminiErrorInfo,
+  getConfiguredGeminiApiKey,
+} from './geminiDiagnostics.ts';
 
 export interface ClientChatMessage {
   role: 'user' | 'assistant';
@@ -102,6 +106,9 @@ export type MokoAiProvider = 'openrouter' | 'gemini';
 
 export const OPENROUTER_CHAT_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 export const DEFAULT_OPENROUTER_FREE_MODEL = 'openrouter/free';
+export const GEMINI_CHAT_PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+export const GEMINI_CHAT_FALLBACK_MODEL = 'gemini-4-hydrogen';
+export const GEMINI_CHAT_MODEL = GEMINI_CHAT_PRIMARY_MODEL;
 export const MODEL_TIMEOUT_MS = 25_000;
 export const TOTAL_OPENROUTER_BUDGET_MS = 45_000;
 export const MAX_CONTEXT_MESSAGES = 10;
@@ -121,11 +128,13 @@ export function getMokoProviderReadiness(): {
   } catch {
     openrouterModel = DEFAULT_OPENROUTER_FREE_MODEL;
   }
+  const openrouterConfigured = Boolean(getConfiguredOpenRouterApiKey());
+  const geminiConfigured = Boolean(getConfiguredGeminiApiKey());
   return {
-    activeProvider: 'openrouter',
-    openrouterConfigured: Boolean(getConfiguredOpenRouterApiKey()),
+    activeProvider: openrouterConfigured ? 'openrouter' : geminiConfigured ? 'gemini' : 'openrouter',
+    openrouterConfigured,
     openrouterModel,
-    geminiFreeTierCandidateConfigured: Boolean(getConfiguredGeminiApiKey()),
+    geminiFreeTierCandidateConfigured: geminiConfigured,
   };
 }
 
@@ -1276,6 +1285,228 @@ async function callOpenRouterCompletion(params: {
   );
 }
 
+function buildGeminiConversationInput(
+  messages: ClientChatMessage[],
+  classification?: MokoPolicyClassification
+): string {
+  const firstUserIndex = messages.findIndex((msg) => msg.role === 'user');
+  const validTurnSlice = firstUserIndex >= 0 ? messages.slice(firstUserIndex) : messages;
+  const slice = validTurnSlice.slice(-MAX_CONTEXT_MESSAGES);
+
+  const priorTurns = slice.slice(0, -1);
+  const latestTurn = slice[slice.length - 1];
+
+  const recentContextBlock =
+    priorTurns.length > 0
+      ? `<recent_context>\n${priorTurns
+          .map((m) => `${m.role === 'user' ? 'Visitor' : 'Moko AI'}: ${m.text}`)
+          .join('\n')}\n</recent_context>\n\n`
+      : '';
+
+  let latestBlock = `<visitor_message>\n${latestTurn?.text ?? ''}\n</visitor_message>`;
+  if (classification?.is_mixed_message) {
+    latestBlock += `\n\n[SERVER POLICY DIRECTIVE: This message is mixed. Answer ONLY the Moko Studio/project part ("${classification.relevant_part}"). Do NOT answer or solve the unrelated part ("${classification.unrelated_part}"). Conclude with one short, polite sentence noting that you can only assist with Moko Studio's creative and digital services.]`;
+  }
+
+  return `${recentContextBlock}${latestBlock}`;
+}
+
+async function runWithTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => {
+          const timeoutError = new Error('Gemini chat request timed out.');
+          (timeoutError as Error & { status?: number }).status = 504;
+          reject(timeoutError);
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function callGeminiChatCompletion(params: {
+  systemInstruction: string;
+  messages: ClientChatMessage[];
+  classification?: MokoPolicyClassification;
+  requestId?: string;
+  requestStartMs?: number;
+}): Promise<{ content: string; model: string; generationId?: string }> {
+  const reqId = params.requestId ?? `gem-${Date.now().toString(36)}`;
+  const flowStart = params.requestStartMs ?? Date.now();
+  const apiKey = getConfiguredGeminiApiKey();
+
+  if (!apiKey) {
+    throw new MokoChatServiceError(
+      `Moko AI is unavailable right now because neither GEMINI_API_KEY nor OPENROUTER_API_KEY is configured on the server. Please ${getContactFallbackPhrase()}.`,
+      503,
+      false,
+      'config=missing_ai_api_key'
+    );
+  }
+
+  const ai = new GoogleGenAI({
+    apiKey,
+    apiVersion: 'v1',
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+      retryOptions: { attempts: 1 },
+      timeout: MODEL_TIMEOUT_MS,
+    },
+  });
+
+  const input = buildGeminiConversationInput(params.messages, params.classification);
+  const candidateModels = [GEMINI_CHAT_PRIMARY_MODEL, GEMINI_CHAT_FALLBACK_MODEL] as const;
+  let lastError: MokoChatServiceError | null = null;
+  let lastRawInfo: ReturnType<typeof extractSafeGeminiErrorInfo> | null = null;
+
+  for (const model of candidateModels) {
+    const isHydrogenFallback = model === GEMINI_CHAT_FALLBACK_MODEL;
+    const maxAttempts = isHydrogenFallback ? 1 : 2;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const attemptStart = Date.now();
+      try {
+        console.info(
+          `[mokoChatService][${reqId}] Gemini request started: model=${model} attempt=${attempt}/${maxAttempts} msgCount=${params.messages.length} elapsedMs=${Date.now() - flowStart}`
+        );
+
+        const interaction = await runWithTimeout(
+          ai.interactions.create(
+            {
+              model,
+              input,
+              system_instruction: params.systemInstruction,
+              ...(isHydrogenFallback
+                ? {
+                    generation_config: {
+                      thinking_level: 'low' as const,
+                    },
+                  }
+                : {}),
+              store: false,
+            },
+            { retries: { strategy: 'none' }, timeout_ms: MODEL_TIMEOUT_MS }
+          ),
+          MODEL_TIMEOUT_MS
+        );
+
+        const text = interaction.output_text?.trim();
+        console.info(
+          `[mokoChatService][${reqId}] Gemini response received: model=${model} attempt=${attempt} geminiMs=${Date.now() - attemptStart} hasText=${Boolean(text)}`
+        );
+
+        if (text) {
+          return {
+            content: text,
+            model,
+            generationId: interaction.id,
+          };
+        }
+
+        lastError = new MokoChatServiceError(
+          `Moko AI received an empty response. Please try again, or ${getContactFallbackPhrase()}.`,
+          502,
+          true,
+          `provider=gemini model=${model} contentEmpty=true`
+        );
+        if (attempt < maxAttempts) {
+          continue;
+        }
+      } catch (err) {
+        if (err instanceof MokoChatServiceError) {
+          lastError = err;
+          if (!err.retryable || attempt >= maxAttempts) break;
+          continue;
+        }
+
+        const info = extractSafeGeminiErrorInfo(err);
+        lastRawInfo = info;
+        const status = info.httpStatus;
+        const isAuthOrKey =
+          status === 401 || status === 403 || (status === 400 && info.isInvalidApiKey);
+
+        const logFn = status === 429 || isAuthOrKey ? console.info : console.warn;
+        logFn(
+          `[mokoChatService][${reqId}] Gemini model=${model} attempt=${attempt} failed: status=${status} providerStatus=${info.providerStatus} detail="${info.safeSummary}"`
+        );
+
+        if (isAuthOrKey) {
+          throw new MokoChatServiceError(
+            `Moko AI could not authenticate with Gemini (${status}). Please check GEMINI_API_KEY in Settings > Secrets, or ${getContactFallbackPhrase()}.`,
+            503,
+            false,
+            `provider=gemini http=${status} reason=${info.providerReason || info.providerStatus}`
+          );
+        }
+
+        if (status === 429) {
+          const isDailyQuota = /per\s*day|free\s*tier|daily|quota/i.test(info.safeSummary);
+          lastError = new MokoChatServiceError(
+            isDailyQuota
+              ? `Moko AI has reached its daily free-tier Gemini request limit. You can select a billing-enabled API key in Settings > Secrets, or ${getContactFallbackPhrase()}.`
+              : `Moko AI has reached a temporary Gemini rate limit. Please wait a moment and try again, or ${getContactFallbackPhrase()}.`,
+            429,
+            !isDailyQuota,
+            `provider=gemini model=${model} http=429 detail="${info.safeSummary}"`,
+            { retryAfterSec: isDailyQuota ? 300 : 30, quotaExhausted: isDailyQuota }
+          );
+          break; // Move to fallback model (or finish if already on fallback)
+        }
+
+        if (status === 504) {
+          lastError = new MokoChatServiceError(
+            `Moko AI timed out waiting for a response. Please try again, or ${getContactFallbackPhrase()}.`,
+            504,
+            true,
+            `provider=gemini model=${model} http=504`
+          );
+          break;
+        }
+
+        lastError = new MokoChatServiceError(
+          `Moko AI encountered a temporary service issue (${status}). Please try again, or ${getContactFallbackPhrase()}.`,
+          status >= 500 ? 503 : 502,
+          true,
+          `provider=gemini model=${model} http=${status} detail="${info.safeSummary}"`
+        );
+
+        if (attempt < maxAttempts && status >= 500) {
+          await new Promise((resolve) => setTimeout(resolve, 350 * attempt));
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  if (lastError) {
+    throw lastError;
+  }
+  if (lastRawInfo) {
+    throw new MokoChatServiceError(
+      `Moko AI encountered a temporary service issue (${lastRawInfo.httpStatus}). Please try again, or ${getContactFallbackPhrase()}.`,
+      503,
+      true
+    );
+  }
+
+  throw (
+    lastError ??
+    new MokoChatServiceError(
+      `Unable to reach Moko AI right now. Please try again, or ${getContactFallbackPhrase()}.`,
+      503,
+      true
+    )
+  );
+}
+
 function isOutOfScopeModelReply(replyText: string): boolean {
   const normalized = replyText.toLowerCase();
   return (
@@ -1290,7 +1521,13 @@ export async function handleMokoChat(
 ): Promise<MokoChatResult> {
   const reqId = deps?.requestId ?? `chat-${Date.now().toString(36)}`;
   const flowStart = deps?.requestStartMs ?? Date.now();
-  const configuredModel = getConfiguredOpenRouterModel();
+  const hasOpenRouter = Boolean(getConfiguredOpenRouterApiKey());
+  const hasGemini = Boolean(getConfiguredGeminiApiKey());
+  const configuredModel = hasOpenRouter
+    ? getConfiguredOpenRouterModel()
+    : hasGemini
+      ? GEMINI_CHAT_MODEL
+      : DEFAULT_OPENROUTER_FREE_MODEL;
   const latestUserMessage = messages[messages.length - 1]?.text ?? '';
 
   // Deterministic Security Guard 1: Prompt injection, role overrides, or secret probing across any user turn
@@ -1426,18 +1663,41 @@ export async function handleMokoChat(
   const generateReplyFn =
     deps?.generateReplyText ??
     (async (params: { messages: OpenRouterMessage[] }) => {
-      const res = await callOpenRouterCompletion({
-        messages: params.messages,
-        temperature: 0.35,
-        maxTokens: DEFAULT_MAX_OUTPUT_TOKENS,
-        jsonMode: false,
-        fetchFn: deps?.fetchFn,
+      if (hasOpenRouter) {
+        try {
+          const res = await callOpenRouterCompletion({
+            messages: params.messages,
+            temperature: 0.35,
+            maxTokens: DEFAULT_MAX_OUTPUT_TOKENS,
+            jsonMode: false,
+            fetchFn: deps?.fetchFn,
+            requestId: reqId,
+            requestStartMs: flowStart,
+          });
+          resolvedModel = res.model;
+          generationId = res.generationId;
+          return res.content;
+        } catch (err) {
+          if (!hasGemini) {
+            throw err;
+          }
+          const status = err instanceof MokoChatServiceError ? err.statusCode : 503;
+          console.warn(
+            `[mokoChatService][${reqId}] OpenRouter unavailable (status=${status}); falling back to Gemini (${GEMINI_CHAT_MODEL})`
+          );
+        }
+      }
+
+      const geminiRes = await callGeminiChatCompletion({
+        systemInstruction,
+        messages,
+        classification: injectedClassification,
         requestId: reqId,
         requestStartMs: flowStart,
       });
-      resolvedModel = res.model;
-      generationId = res.generationId;
-      return res.content;
+      resolvedModel = geminiRes.model;
+      generationId = geminiRes.generationId;
+      return geminiRes.content;
     });
 
   try {

@@ -1,9 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { EmailErrorCode } from './emailService.ts';
+import type { GoogleSheetsErrorCode } from './googleSheetsService.ts';
 
 export type DestinationDeliveryStatus = 'pending' | 'succeeded' | 'failed';
-export type OverallDeliveryStatus = 'pending' | 'completed';
+export type OverallDeliveryStatus = 'pending' | 'partial' | 'completed';
 
 export interface DestinationState {
   status: DestinationDeliveryStatus;
@@ -12,7 +13,7 @@ export interface DestinationState {
   completedAt?: string;
   provider?: string;
   externalRef?: string;
-  errorCode?: EmailErrorCode;
+  errorCode?: EmailErrorCode | GoogleSheetsErrorCode;
   errorMessage?: string;
   retryable?: boolean;
 }
@@ -29,12 +30,13 @@ export interface InquiryLedgerEntry {
     confidence: number;
   };
   destinations: {
+    sheets: DestinationState;
     email: DestinationState;
   };
 }
 
 interface SerializedLedger {
-  version: 1;
+  version: 1 | 2;
   entries: InquiryLedgerEntry[];
 }
 
@@ -53,12 +55,26 @@ function normalizeLoadedEntry(raw: unknown): InquiryLedgerEntry | null {
   }
 
   const destinations = candidate.destinations as
-    | { email?: DestinationState; gmail?: DestinationState }
+    | { sheets?: DestinationState; email?: DestinationState; gmail?: DestinationState }
     | undefined;
   const emailState = destinations?.email ?? destinations?.gmail;
   if (!emailState || typeof emailState !== 'object') {
     return null;
   }
+
+  const sheetsState: DestinationState =
+    destinations?.sheets && typeof destinations.sheets === 'object'
+      ? destinations.sheets
+      : { status: 'pending', attempts: 0 };
+
+  const status: OverallDeliveryStatus =
+    candidate.status === 'completed' &&
+    sheetsState.status === 'succeeded' &&
+    emailState.status === 'succeeded'
+      ? 'completed'
+      : sheetsState.status === 'succeeded' || emailState.status === 'succeeded'
+        ? 'partial'
+        : 'pending';
 
   return {
     inquiryId: candidate.inquiryId,
@@ -66,9 +82,10 @@ function normalizeLoadedEntry(raw: unknown): InquiryLedgerEntry | null {
       typeof candidate.contentFingerprint === 'string' ? candidate.contentFingerprint : '',
     submittedAt: candidate.submittedAt,
     updatedAt: typeof candidate.updatedAt === 'string' ? candidate.updatedAt : candidate.submittedAt,
-    status: candidate.status === 'completed' ? 'completed' : 'pending',
+    status,
     validation: candidate.validation as InquiryLedgerEntry['validation'],
     destinations: {
+      sheets: sheetsState,
       email: emailState,
     },
   };
@@ -125,7 +142,7 @@ export class InquiryDeliveryLedger {
     }
 
     const payload: SerializedLedger = {
-      version: 1,
+      version: 2,
       entries: activeEntries,
     };
 

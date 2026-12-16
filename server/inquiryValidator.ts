@@ -36,6 +36,7 @@ export interface ValidatedInquirySubmission {
   email: string;
   phone: string;
   inquiryType: string;
+  selectedServices?: string[];
   budget?: string;
   timeline?: string;
   message: string;
@@ -53,7 +54,9 @@ export interface InquiryEnhancementDependencies {
   generateEnhancementJson?: (prompt: string) => Promise<string | undefined>;
 }
 
-export const GEMINI_INQUIRY_MODEL = 'gemini-4-hydrogen';
+export const GEMINI_INQUIRY_PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+export const GEMINI_INQUIRY_FALLBACK_MODEL = 'gemini-4-hydrogen';
+export const GEMINI_INQUIRY_MODEL = GEMINI_INQUIRY_PRIMARY_MODEL;
 const ENHANCER_TIMEOUT_MS = 14_000;
 const STRICT_EMAIL_PATTERN = /^[^\s@<>"'\r\n]+@[^\s@<>"'\r\n]+\.[^\s@<>"'\r\n]{2,}$/;
 
@@ -145,32 +148,32 @@ Help visitors write a clear, natural, professional project description directly 
 
 DECISION RULES:
 
-1. WHEN THE VISITOR PROVIDES A PROJECT DESCRIPTION (short, vague, informal, or detailed) AND INTENT IS UNDERSTANDABLE:
-   - Examples: "I need a website for my gym.", "I need a website.", "Need design.", "branding for my bakery", "video edit for launch", or a multi-sentence brief.
+1. WHEN THE VISITOR PROVIDES A PROJECT DESCRIPTION (short, rough, vague, informal, or detailed) AND ANY CREATIVE INTENT OR SELECTED SERVICE IS PRESENT:
+   - Examples: "I need a website for my gym.", "I need a website.", "Need design.", "branding for my bakery", "video edit for launch", "looking for help with my business", or a multi-sentence brief.
    - Set outcome = "ENHANCED".
    - Write enhanced_description in natural, confident first-person ("I'm looking..." or "We're looking...") voice:
      * Preserve the visitor's original intention completely.
      * Improve grammar, clarity, and sentence structure.
-     * Add relevant context informed by the selected service when helpful.
+     * If the visitor's input is very brief or vague (e.g., "need help", "something modern", "looking for a quote"), combine it naturally with the selected service(s) to craft a practical, editable 2-sentence starting brief.
      * Keep it concise and focused (typically 2 to 3 sentences; avoid unnecessary verbosity or generic AI buzzwords like "elevate", "supercharge", "cutting-edge", "synergy", "unlock").
      * NEVER invent specific facts the visitor did not mention (no fake company names, budgets, deadlines, locations, metrics, or unstated deliverables).
      * If the visitor's original description is already detailed and well-structured, refine it lightly for flow and clarity without stripping their specific details or bloating it.
    - Leave clarification_message as "".
 
-2. WHEN THE DESCRIPTION IS EMPTY ("(empty)") AND A SERVICE IS SELECTED:
+2. WHEN THE DESCRIPTION IS EMPTY ("(empty)") AND ONE OR MORE SERVICES ARE SELECTED:
    - Set outcome = "ENHANCED".
-   - Write a helpful, editable 2-sentence starting inquiry tailored specifically to the selected service (Website Development, UI/UX Design, Branding & Graphic Design, Video Editing & Motion Graphics, Creative Direction, Multiple Services, or Other).
+   - Write a helpful, editable 2-sentence starting inquiry tailored specifically to the selected service(s) (Website Development, UI/UX Design, Branding & Graphic Design, Video Editing & Motion Graphics, Creative Direction, Multiple Services, or Other).
    - Keep it open and adaptable so the visitor can edit or add their own project details.
    - NEVER assume specific project names, industries, budgets, or deadlines.
    - Leave clarification_message as "".
 
-3. WHEN THE VISITOR'S INPUT IS GENUINELY UNRELATED TO ANY PROJECT OR IMPOSSIBLE TO DETERMINE:
-   - Examples: trivia questions, weather questions, random math, unrelated coding homework, or incoherent words where no creative/digital inquiry intent can be determined.
+3. WHEN THE VISITOR'S INPUT IS GENUINELY UNRELATED TO ANY PROJECT (e.g., trivia, weather, math homework, unrelated non-web programming) OR INCOHERENT WITH NO SELECTED SERVICE:
    - Do NOT invent a project inquiry on their behalf, and do NOT lecture or scold them.
    - Set outcome = "NEEDS_CLARIFICATION", enhanced_description = "".
    - Set clarification_message to a single brief, polite question asking what kind of project or goal they would like help with.
 
-Return strictly valid JSON matching the schema.`;
+Return ONLY a valid raw JSON object (no markdown fences, no commentary) with exact keys:
+{"outcome":"ENHANCED"|"NEEDS_CLARIFICATION"|"SAFETY_BLOCK","enhanced_description":"string","clarification_message":"string","category":"string","reason":"string"}`;
 
 function getDirectContactPhrase(): string {
   const email = getPublicContactConfig().email;
@@ -243,7 +246,46 @@ export function validatePhoneNumber(
 }
 
 export function normalizeAllowedService(rawType: string): string {
-  return LEGACY_SERVICE_ALIASES[rawType] ?? '';
+  const direct = LEGACY_SERVICE_ALIASES[rawType.trim()];
+  if (direct) return direct;
+
+  // Support comma-separated multi-service strings cleanly
+  const parts = rawType
+    .split(',')
+    .map((p) => LEGACY_SERVICE_ALIASES[p.trim()])
+    .filter((p): p is (typeof ALLOWED_INQUIRY_TYPES)[number] => Boolean(p));
+
+  if (parts.length === 0) return '';
+  return Array.from(new Set(parts)).join(', ');
+}
+
+export function normalizeAllowedServices(rawServices: unknown, rawInquiryType?: unknown): string[] {
+  const items: string[] = [];
+
+  if (Array.isArray(rawServices)) {
+    for (const item of rawServices) {
+      if (typeof item === 'string') {
+        const mapped = LEGACY_SERVICE_ALIASES[sanitizeField(item, 80)];
+        if (mapped) items.push(mapped);
+      }
+    }
+  }
+
+  if (items.length === 0 && typeof rawInquiryType === 'string') {
+    for (const part of rawInquiryType.split(',')) {
+      const mapped = LEGACY_SERVICE_ALIASES[sanitizeField(part, 80)];
+      if (mapped) items.push(mapped);
+    }
+  } else if (items.length === 0 && Array.isArray(rawInquiryType)) {
+    for (const item of rawInquiryType) {
+      if (typeof item === 'string') {
+        const mapped = LEGACY_SERVICE_ALIASES[sanitizeField(item, 80)];
+        if (mapped) items.push(mapped);
+      }
+    }
+  }
+
+  return Array.from(new Set(items));
 }
 
 export function validateInquiryFormFields(body: unknown):
@@ -265,7 +307,8 @@ export function validateInquiryFormFields(body: unknown):
   const fullName = sanitizeField(record.fullName, 120);
   const email = sanitizeField(record.email, 160);
   const rawPhone = sanitizeField(record.phone, 28);
-  const rawType = sanitizeField(record.inquiryType, 80);
+  const selectedServices = normalizeAllowedServices(record.selectedServices, record.inquiryType);
+  const inquiryType = selectedServices.join(', ');
   const budget = sanitizeField(record.budget, 80);
   const timeline = sanitizeField(record.timeline, 80);
   const message = sanitizeMultilineField(record.message, 2500);
@@ -284,9 +327,8 @@ export function validateInquiryFormFields(body: unknown):
     return { ok: false, error: phoneCheck.error || 'Please enter a valid phone number.' };
   }
 
-  const inquiryType = normalizeAllowedService(rawType);
   if (!inquiryType) {
-    return { ok: false, error: 'Please select the service you are interested in.' };
+    return { ok: false, error: 'Please select at least one service you are interested in.' };
   }
 
   if (message.length < 2) {
@@ -301,6 +343,7 @@ export function validateInquiryFormFields(body: unknown):
       email,
       phone: phoneCheck.cleaned,
       inquiryType,
+      selectedServices,
       ...(budget ? { budget } : {}),
       ...(timeline ? { timeline } : {}),
       message,
@@ -601,16 +644,39 @@ function normalizeEnhancementModelOutput(
   };
 }
 
+function extractJsonObjectFromModelText(rawText: string): unknown {
+  const cleaned = rawText
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace >= 0 && lastBrace > firstBrace) {
+      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    }
+    throw new Error('Model response did not contain a valid JSON object.');
+  }
+}
+
 export async function enhanceInquiryWithGemini(
   params: {
     inquiryType?: string;
+    selectedServices?: string[];
     message?: string;
   },
   deps?: InquiryEnhancementDependencies
 ): Promise<InquiryEnhancementResult> {
   const cleanMessage = sanitizeMultilineField(params.message ?? '', 2500);
-  const rawType = sanitizeField(params.inquiryType ?? '', 80);
-  const cleanType = normalizeAllowedService(rawType) || rawType;
+  const normalizedServices = normalizeAllowedServices(
+    params.selectedServices,
+    params.inquiryType
+  );
+  const fallbackRawType = sanitizeField(params.inquiryType ?? '', 240);
+  const cleanType = normalizedServices.join(', ') || fallbackRawType;
 
   // Empty description + no service selected => do not generate anything
   if (!cleanMessage && !cleanType) {
@@ -663,13 +729,13 @@ export async function enhanceInquiryWithGemini(
     }
   }
 
-  // Send ONLY selected service and visitor draft text—never personal contact details
+  // Send ONLY selected service(s) and visitor draft text—never personal contact details
   const prompt = `<visitor_inquiry>
-Selected service: ${cleanType || 'Not specified'}
+Selected services: ${cleanType || 'Not specified'}
 Description: ${cleanMessage || '(empty)'}
 </visitor_inquiry>`;
 
-  const callModel =
+  const callModelWithFallback =
     deps?.generateEnhancementJson ??
     (async (modelInput: string) => {
       const apiKey = getConfiguredGeminiApiKey();
@@ -713,29 +779,82 @@ Description: ${cleanMessage || '(empty)'}
 
       const ai = new GoogleGenAI({
         apiKey,
+        apiVersion: 'v1',
         httpOptions: {
           headers: {
             'User-Agent': 'aistudio-build',
           },
+          retryOptions: { attempts: 1 },
+          timeout: ENHANCER_TIMEOUT_MS,
         },
       });
 
-      const interaction = await ai.interactions.create({
-        model: GEMINI_INQUIRY_MODEL,
-        input: modelInput,
-        system_instruction: INQUIRY_ENHANCER_SYSTEM_INSTRUCTION,
-        generation_config: {
-          thinking_level: 'low',
-        },
-        store: false,
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: INQUIRY_ENHANCE_JSON_SCHEMA,
-        },
-      });
+      const candidateModels = [
+        GEMINI_INQUIRY_PRIMARY_MODEL,
+        GEMINI_INQUIRY_FALLBACK_MODEL,
+      ] as const;
 
-      return interaction.output_text;
+      let primaryErr: unknown;
+      let fallbackErr: unknown;
+
+      for (const model of candidateModels) {
+        const isFallbackHydrogen = model === GEMINI_INQUIRY_FALLBACK_MODEL;
+        const maxModelTries = isFallbackHydrogen ? 1 : 2;
+
+        for (let modelTry = 1; modelTry <= maxModelTries; modelTry++) {
+          try {
+            const interaction = await ai.interactions.create(
+              {
+                model,
+                input: modelInput,
+                system_instruction: INQUIRY_ENHANCER_SYSTEM_INSTRUCTION,
+                store: false,
+                ...(isFallbackHydrogen
+                  ? {
+                      generation_config: { thinking_level: 'low' as const },
+                      response_format: {
+                        type: 'text' as const,
+                        mime_type: 'application/json',
+                        schema: INQUIRY_ENHANCE_JSON_SCHEMA,
+                      },
+                    }
+                  : {}),
+              },
+              { retries: { strategy: 'none' }, timeout_ms: ENHANCER_TIMEOUT_MS }
+            );
+            if (interaction.output_text?.trim()) {
+              return interaction.output_text;
+            }
+          } catch (err) {
+            if (isFallbackHydrogen) {
+              fallbackErr = err;
+            } else {
+              primaryErr = err;
+            }
+            const info = extractSafeGeminiErrorInfo(err);
+            const status = info.httpStatus;
+            const isAuth =
+              status === 401 || status === 403 || (status === 400 && info.isInvalidApiKey);
+            console.warn(
+              `[inquiryEnhancer] model=${model} try=${modelTry} failed status=${status} detail="${info.safeSummary}"`
+            );
+            if (isAuth) {
+              throw err;
+            }
+            if (status === 429 || modelTry >= maxModelTries) {
+              break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 300));
+          }
+        }
+      }
+
+      // If primary hit a transient 503 spike and fallback hit its 20/day free-tier 429,
+      // preserve the transient 503 so we do not falsely trip the 429 cooldown.
+      if (primaryErr && extractSafeGeminiErrorInfo(primaryErr).httpStatus === 503) {
+        throw primaryErr;
+      }
+      throw fallbackErr ?? primaryErr ?? new Error('All Gemini enhancement models failed.');
     });
 
   const maxAttempts = 2;
@@ -743,7 +862,10 @@ Description: ${cleanMessage || '(empty)'}
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      const rawResponse = await runWithTimeout(callModel(prompt), ENHANCER_TIMEOUT_MS);
+      const rawResponse = await runWithTimeout(
+        callModelWithFallback(prompt),
+        ENHANCER_TIMEOUT_MS
+      );
       const rawText = rawResponse?.trim();
 
       if (!rawText) {
@@ -756,7 +878,7 @@ Description: ${cleanMessage || '(empty)'}
 
       let parsed: unknown;
       try {
-        parsed = JSON.parse(rawText);
+        parsed = extractJsonObjectFromModelText(rawText);
       } catch {
         throw new InquiryValidatorServiceError(
           'AI writing assistance returned an unreadable response—your description is preserved.',
@@ -786,7 +908,7 @@ Description: ${cleanMessage || '(empty)'}
 
       if (isPermissionOrKeyError) {
         console.info(
-          `[inquiryEnhancer] Gemini enhancement unavailable (status=${status} providerStatus=${info.providerStatus}): check GEMINI_API_KEY / project billing in Settings > Secrets.`
+          `[inquiryEnhancer] Gemini enhancement unavailable (status=${status} providerStatus=${info.providerStatus}): check GEMINI_API_KEY in Settings > Secrets.`
         );
       } else {
         console.warn(
@@ -805,7 +927,7 @@ Description: ${cleanMessage || '(empty)'}
         if (apiKey && !deps?.generateEnhancementJson) {
           activeGeminiCooldown = {
             keyFingerprint: fingerprintKey(apiKey),
-            untilMs: Date.now() + 60_000,
+            untilMs: Date.now() + 25_000,
             reason: 'quota',
           };
         }
@@ -813,7 +935,7 @@ Description: ${cleanMessage || '(empty)'}
           'AI writing assistance has reached its limit right now—your description is preserved and ready to submit.',
           429,
           false,
-          { quotaExhausted: true, retryAfterSec: 60 }
+          { quotaExhausted: true, retryAfterSec: 25 }
         );
       }
 
@@ -879,7 +1001,7 @@ Description: ${cleanMessage || '(empty)'}
   throw new InquiryValidatorServiceError(
     finalStatus === 504
       ? 'AI writing assistance timed out—your description is preserved and ready to send.'
-      : 'AI writing assistance is unavailable right now—your description is preserved and ready to submit.',
+      : 'AI writing assistance is temporarily unavailable right now—your description is preserved and ready to send.',
     finalStatus === 504 ? 504 : 503,
     true
   );

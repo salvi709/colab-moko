@@ -15,8 +15,6 @@ import {
   Loader2,
   Sparkles,
   AlertCircle,
-  MessageSquareMore,
-  CheckCircle2,
   Phone,
   Mail,
 } from 'lucide-react';
@@ -55,17 +53,7 @@ interface ContactSectionProps {
   openComposerSignal?: number;
 }
 
-type InquiryStatus = 'ACCEPT' | 'CLARIFICATION_REQUIRED' | 'REJECT';
-
 type EnhancementOutcome = 'ENHANCED' | 'NEEDS_CLARIFICATION' | 'SAFETY_BLOCK' | 'NOOP';
-
-interface ValidationFeedback {
-  status: InquiryStatus;
-  category: string;
-  confidence: number;
-  reason: string;
-  suggested_message: string;
-}
 
 interface EnhancementResult {
   outcome: EnhancementOutcome;
@@ -73,6 +61,11 @@ interface EnhancementResult {
   clarificationMessage: string;
   category: string;
   reason: string;
+}
+
+interface DeliveryChannelsStatus {
+  sheets: 'succeeded' | 'failed';
+  email: 'succeeded' | 'failed';
 }
 
 const ENHANCE_TYPING_DEBOUNCE_MS = 950;
@@ -198,15 +191,16 @@ const STUDIO_COMMITMENTS = [
 const CLIENT_REQUEST_TIMEOUT_MS = 25_000;
 
 interface InquiryTypeSelectProps {
-  value: string;
+  values: string[];
   disabled?: boolean;
-  onChange: (value: string) => void;
+  onChange: (values: string[]) => void;
 }
 
-function InquiryTypeSelect({ value, disabled = false, onChange }: InquiryTypeSelectProps) {
+function InquiryTypeSelect({ values, disabled = false, onChange }: InquiryTypeSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState<number>(() => {
-    const idx = INQUIRY_OPTION_ITEMS.findIndex((opt) => opt.value === value);
+    const first = values[0];
+    const idx = first ? INQUIRY_OPTION_ITEMS.findIndex((opt) => opt.value === first) : -1;
     return idx >= 0 ? idx : 0;
   });
 
@@ -216,11 +210,13 @@ function InquiryTypeSelect({ value, disabled = false, onChange }: InquiryTypeSel
   const labelId = useId();
 
   useEffect(() => {
-    const idx = INQUIRY_OPTION_ITEMS.findIndex((opt) => opt.value === value);
+    const first = values[0];
+    if (!first) return;
+    const idx = INQUIRY_OPTION_ITEMS.findIndex((opt) => opt.value === first);
     if (idx >= 0) {
       setHighlightedIndex(idx);
     }
-  }, [value]);
+  }, [values]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -249,13 +245,18 @@ function InquiryTypeSelect({ value, disabled = false, onChange }: InquiryTypeSel
     };
   }, [isOpen]);
 
-  const selectedOption = INQUIRY_OPTION_ITEMS.find((opt) => opt.value === value);
-
-  const commitSelection = (nextValue: string) => {
-    onChange(nextValue);
-    setIsOpen(false);
-    triggerRef.current?.focus();
+  const toggleSelection = (optionValue: string) => {
+    if (values.includes(optionValue)) {
+      onChange(values.filter((v) => v !== optionValue));
+    } else {
+      onChange([...values, optionValue]);
+    }
   };
+
+  const displayLabel =
+    values.length === 0
+      ? 'Select one or more services'
+      : values.join(', ');
 
   const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (disabled) return;
@@ -280,7 +281,7 @@ function InquiryTypeSelect({ value, disabled = false, onChange }: InquiryTypeSel
     } else if ((event.key === 'Enter' || event.key === ' ') && isOpen) {
       event.preventDefault();
       const chosen = INQUIRY_OPTION_ITEMS[highlightedIndex];
-      if (chosen) commitSelection(chosen.value);
+      if (chosen) toggleSelection(chosen.value);
     } else if (event.key === 'Tab' && isOpen) {
       setIsOpen(false);
     }
@@ -288,9 +289,16 @@ function InquiryTypeSelect({ value, disabled = false, onChange }: InquiryTypeSel
 
   return (
     <div ref={containerRef} className="relative flex flex-col gap-2">
-      <span id={labelId} className="font-mono text-mono-sm text-[#111111] uppercase">
-        Service required *
-      </span>
+      <div className="flex items-center justify-between gap-2">
+        <span id={labelId} className="font-mono text-mono-sm text-[#111111] uppercase">
+          Services required *
+        </span>
+        {values.length > 0 && (
+          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#0F766E]">
+            {values.length} selected
+          </span>
+        )}
+      </div>
 
       <button
         ref={triggerRef}
@@ -310,8 +318,8 @@ function InquiryTypeSelect({ value, disabled = false, onChange }: InquiryTypeSel
             : 'bg-[#FAFAF9] border-[#111111]/12 hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12'
         }`}
       >
-        <span className={`truncate ${selectedOption ? 'text-[#111111]' : 'text-[#737373]/80'}`}>
-          {selectedOption ? selectedOption.label : 'Select a service'}
+        <span className={`truncate ${values.length > 0 ? 'text-[#111111]' : 'text-[#737373]/80'}`}>
+          {displayLabel}
         </span>
         <ChevronDown
           className={`w-4 h-4 shrink-0 text-[#737373] transition-transform duration-200 ${
@@ -325,11 +333,12 @@ function InquiryTypeSelect({ value, disabled = false, onChange }: InquiryTypeSel
         <div
           id={listboxId}
           role="listbox"
+          aria-multiselectable="true"
           aria-labelledby={labelId}
-          className="absolute left-0 right-0 top-[calc(100%+8px)] z-30 max-h-[min(340px,48dvh)] overflow-y-auto overscroll-contain rounded-[24px] bg-white/95 backdrop-blur-xl border border-[#111111]/10 shadow-[0_24px_48px_-14px_rgba(17,17,17,0.22)] p-2 flex flex-col gap-1"
+          className="absolute left-0 right-0 top-[calc(100%+8px)] z-30 max-h-[min(360px,52dvh)] overflow-y-auto overscroll-contain rounded-[24px] bg-white/95 backdrop-blur-xl border border-[#111111]/10 shadow-[0_24px_48px_-14px_rgba(17,17,17,0.22)] p-2 flex flex-col gap-1"
         >
           {INQUIRY_OPTION_ITEMS.map((option, index) => {
-            const isSelected = option.value === value;
+            const isSelected = values.includes(option.value);
             const isHighlighted = index === highlightedIndex;
 
             return (
@@ -339,7 +348,7 @@ function InquiryTypeSelect({ value, disabled = false, onChange }: InquiryTypeSel
                 role="option"
                 aria-selected={isSelected}
                 onMouseEnter={() => setHighlightedIndex(index)}
-                onClick={() => commitSelection(option.value)}
+                onClick={() => toggleSelection(option.value)}
                 className={`w-full min-h-[44px] text-left px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 transition-all duration-150 cursor-pointer ${
                   isSelected
                     ? 'bg-[#111111] text-[#FAFAF9] shadow-xs'
@@ -360,12 +369,34 @@ function InquiryTypeSelect({ value, disabled = false, onChange }: InquiryTypeSel
                     {option.description}
                   </span>
                 </div>
-                {isSelected && (
-                  <Check className="w-4 h-4 shrink-0 text-[#E11D48]" aria-hidden="true" />
-                )}
+                <span
+                  aria-hidden="true"
+                  className={`w-4 h-4 shrink-0 rounded-md border flex items-center justify-center transition-colors ${
+                    isSelected
+                      ? 'bg-[#E11D48] border-[#E11D48] text-white'
+                      : 'border-[#111111]/25 bg-white'
+                  }`}
+                >
+                  {isSelected && <Check className="w-3 h-3" />}
+                </span>
               </button>
             );
           })}
+          <div className="sticky bottom-0 mt-1 pt-1.5 pb-0.5 px-1.5 bg-white/95 border-t border-[#111111]/[0.06] flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#737373]">
+              Select one or more
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                triggerRef.current?.focus();
+              }}
+              className="px-3 py-1 rounded-full bg-[#111111] text-[#FAFAF9] hover:bg-[#E11D48] font-label text-[11px] uppercase tracking-wider transition-colors cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -395,35 +426,38 @@ export function ContactSection({
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [inquiryType, setInquiryType] = useState('');
+  const [selectedServices, setSelectedServices] = useState<string[]>([]);
   const [budget, setBudget] = useState('');
   const [timeline, setTimeline] = useState('');
   const [message, setMessage] = useState('');
   const [website, setWebsite] = useState('');
   const [error, setError] = useState('');
   const [retryableError, setRetryableError] = useState(false);
+  const [deliveryStatus, setDeliveryStatus] = useState<DeliveryChannelsStatus | null>(null);
   const [phase, setPhase] = useState<'idle' | 'submitting'>('idle');
-  const [validationFeedback, setValidationFeedback] = useState<ValidationFeedback | null>(null);
   const [enhancePhase, setEnhancePhase] = useState<'idle' | 'enhancing'>('idle');
   const [enhanceStatusMessage, setEnhanceStatusMessage] = useState<string>('');
   const [enhanceStatusTone, setEnhanceStatusTone] = useState<'neutral' | 'ready' | 'warn'>('neutral');
   const [enhanceQuotaExhausted, setEnhanceQuotaExhausted] = useState(false);
   const [submittedRecord, setSubmittedRecord] = useState<{
     inquiryId: string;
+    fullName: string;
+    email: string;
     category: string;
     phone: string;
     budget: string;
     timeline: string;
+    message: string;
   } | null>(null);
 
   const pendingInquiryIdRef = useRef<string | null>(null);
   const inFlightSubmitRef = useRef(false);
   const messageRef = useRef('');
-  const inquiryTypeRef = useRef('');
+  const selectedServicesRef = useRef<string[]>([]);
   const originalInputRef = useRef('');
   const lastGeneratedTextRef = useRef<string | null>(null);
   const manualEditLockRef = useRef(false);
-  const enhanceQuotaExhaustedRef = useRef(false);
+  const enhanceCooldownUntilRef = useRef(0);
   const debounceTimerRef = useRef<number | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef(0);
@@ -517,10 +551,10 @@ export function ContactSection({
     (
       result: EnhancementResult,
       sentSource: string,
-      sentService: string
+      sentServicesKey: string
     ) => {
       if (manualEditLockRef.current) return;
-      if (inquiryTypeRef.current !== sentService) return;
+      if (selectedServicesRef.current.join(', ') !== sentServicesKey) return;
 
       const currentTrimmed = messageRef.current.trim();
       const canUpdateTextarea =
@@ -549,24 +583,32 @@ export function ContactSection({
   );
 
   const scheduleEnhancement = useCallback(
-    (targetService: string, sourceText: string, delayMs: number) => {
+    (targetServices: string[], sourceText: string, delayMs: number) => {
       cancelPendingEnhancement();
 
-      if (manualEditLockRef.current || enhanceQuotaExhaustedRef.current || inFlightSubmitRef.current) {
+      if (manualEditLockRef.current || inFlightSubmitRef.current) {
         return;
       }
 
+      if (Date.now() < enhanceCooldownUntilRef.current) {
+        return;
+      }
+      if (enhanceQuotaExhausted) {
+        setEnhanceQuotaExhausted(false);
+      }
+
+      const targetServiceStr = targetServices.join(', ');
       const trimmedSource = sourceText.trim();
-      if (!trimmedSource && !targetService) {
+      if (!trimmedSource && !targetServiceStr) {
         setEnhanceStatusMessage('');
         setEnhanceStatusTone('neutral');
         return;
       }
 
-      const cacheKey = `${targetService}::${trimmedSource}`;
+      const cacheKey = `${targetServiceStr}::${trimmedSource}`;
       const cached = resultCacheRef.current.get(cacheKey);
       if (cached) {
-        applyEnhancementResult(cached, trimmedSource, targetService);
+        applyEnhancementResult(cached, trimmedSource, targetServiceStr);
         return;
       }
 
@@ -578,7 +620,7 @@ export function ContactSection({
         if (
           scheduledSeq !== requestSeqRef.current ||
           manualEditLockRef.current ||
-          enhanceQuotaExhaustedRef.current ||
+          Date.now() < enhanceCooldownUntilRef.current ||
           inFlightSubmitRef.current
         ) {
           return;
@@ -586,7 +628,7 @@ export function ContactSection({
 
         if (
           originalInputRef.current.trim() !== trimmedSource ||
-          inquiryTypeRef.current !== targetService
+          selectedServicesRef.current.join(', ') !== targetServiceStr
         ) {
           return;
         }
@@ -606,7 +648,7 @@ export function ContactSection({
 
         void (async () => {
           try {
-            // Send only selected service and inquiry draft (never personal contact details)
+            // Send only selected service(s) and inquiry draft (never personal contact details)
             const res = await fetch('/api/inquiries/validate', {
               method: 'POST',
               credentials: 'same-origin',
@@ -616,7 +658,8 @@ export function ContactSection({
               },
               signal: controller.signal,
               body: JSON.stringify({
-                inquiryType: targetService || undefined,
+                selectedServices: targetServices,
+                inquiryType: targetServiceStr || undefined,
                 message: trimmedSource,
               }),
             });
@@ -663,14 +706,11 @@ export function ContactSection({
             }
 
             if (!res.ok || !data.ok || !data.enhancement) {
-              if (
-                data.quotaExhausted ||
-                data.aiUnavailable ||
-                res.status === 429 ||
-                (res.status === 503 && data.retryable === false)
-              ) {
-                enhanceQuotaExhaustedRef.current = true;
+              if (data.quotaExhausted || res.status === 429) {
+                enhanceCooldownUntilRef.current = Date.now() + 25_000;
                 setEnhanceQuotaExhausted(true);
+              } else if (data.aiUnavailable && data.retryable === false) {
+                enhanceCooldownUntilRef.current = Date.now() + 60_000;
               }
               setEnhanceStatusMessage(
                 data.error ||
@@ -680,8 +720,10 @@ export function ContactSection({
               return;
             }
 
+            setEnhanceQuotaExhausted(false);
+            enhanceCooldownUntilRef.current = 0;
             resultCacheRef.current.set(cacheKey, data.enhancement);
-            applyEnhancementResult(data.enhancement, trimmedSource, targetService);
+            applyEnhancementResult(data.enhancement, trimmedSource, targetServiceStr);
           } catch (err) {
             if (activeSeq !== requestSeqRef.current || controller.signal.aborted) {
               return;
@@ -708,25 +750,25 @@ export function ContactSection({
         })();
       }, delayMs);
     },
-    [applyEnhancementResult, cancelPendingEnhancement]
+    [applyEnhancementResult, cancelPendingEnhancement, enhanceQuotaExhausted]
   );
 
-  const handleServiceChange = useCallback(
-    (nextType: string) => {
-      setInquiryType(nextType);
-      inquiryTypeRef.current = nextType;
+  const handleServicesChange = useCallback(
+    (nextServices: string[]) => {
+      setSelectedServices(nextServices);
+      selectedServicesRef.current = nextServices;
       clearPendingInquiryId();
       if (error) setError('');
-      if (validationFeedback) setValidationFeedback(null);
+      setDeliveryStatus(null);
 
       // Respect manual edits the visitor already made to an AI-generated description
       if (manualEditLockRef.current) {
         return;
       }
 
-      scheduleEnhancement(nextType, originalInputRef.current, ENHANCE_SERVICE_DEBOUNCE_MS);
+      scheduleEnhancement(nextServices, originalInputRef.current, ENHANCE_SERVICE_DEBOUNCE_MS);
     },
-    [error, scheduleEnhancement, validationFeedback]
+    [error, scheduleEnhancement]
   );
 
   const handleMessageChange = useCallback(
@@ -735,7 +777,7 @@ export function ContactSection({
       messageRef.current = nextValue;
       clearPendingInquiryId();
       if (error) setError('');
-      if (validationFeedback) setValidationFeedback(null);
+      setDeliveryStatus(null);
 
       if (nextValue.trim() === '') {
         lastGeneratedTextRef.current = null;
@@ -768,21 +810,22 @@ export function ContactSection({
       originalInputRef.current = nextValue;
       setEnhanceStatusMessage('');
       setEnhanceStatusTone('neutral');
-      scheduleEnhancement(inquiryTypeRef.current, nextValue, ENHANCE_TYPING_DEBOUNCE_MS);
+      scheduleEnhancement(selectedServicesRef.current, nextValue, ENHANCE_TYPING_DEBOUNCE_MS);
     },
-    [cancelPendingEnhancement, error, scheduleEnhancement, validationFeedback]
+    [cancelPendingEnhancement, error, scheduleEnhancement]
   );
 
   useEffect(() => {
     const normalized = normalizePreselectedService(preselectedDiscipline);
     if (normalized) {
-      setInquiryType(normalized);
-      inquiryTypeRef.current = normalized;
+      const nextServices = [normalized];
+      setSelectedServices(nextServices);
+      selectedServicesRef.current = nextServices;
       setSubmittedRecord(null);
-      setValidationFeedback(null);
+      setDeliveryStatus(null);
       clearPendingInquiryId();
       if (!manualEditLockRef.current && messageRef.current.trim() === '') {
-        scheduleEnhancement(normalized, '', ENHANCE_SERVICE_DEBOUNCE_MS);
+        scheduleEnhancement(nextServices, '', ENHANCE_SERVICE_DEBOUNCE_MS);
       }
     }
   }, [preselectedDiscipline, scheduleEnhancement]);
@@ -806,7 +849,6 @@ export function ContactSection({
     cancelPendingEnhancement();
     setError('');
     setRetryableError(false);
-    setValidationFeedback(null);
 
     const trimmedName = fullName.trim();
     const trimmedEmail = email.trim();
@@ -814,6 +856,8 @@ export function ContactSection({
     const trimmedBudget = budget.trim();
     const trimmedTimeline = timeline.trim();
     const trimmedMessage = message.trim();
+    const servicesToSubmit = [...selectedServices];
+    const servicesDisplay = servicesToSubmit.join(', ');
 
     if (trimmedName.length < 2) {
       setError('Please enter your full name.');
@@ -834,8 +878,8 @@ export function ContactSection({
       return;
     }
 
-    if (!inquiryType) {
-      setError('Please select the service you are interested in.');
+    if (servicesToSubmit.length === 0) {
+      setError('Please select at least one service you are interested in.');
       return;
     }
 
@@ -845,7 +889,7 @@ export function ContactSection({
       return;
     }
 
-    // Reuse the same inquiryId across retries so an already-delivered email is never sent twice
+    // Reuse the same inquiryId across retries so completed Sheets rows or emails are never duplicated
     const inquiryId = pendingInquiryIdRef.current ?? createClientInquiryId();
     pendingInquiryIdRef.current = inquiryId;
 
@@ -869,7 +913,8 @@ export function ContactSection({
           fullName: trimmedName,
           email: trimmedEmail,
           phone: trimmedPhone,
-          inquiryType,
+          inquiryType: servicesDisplay,
+          selectedServices: servicesToSubmit,
           budget: trimmedBudget,
           timeline: trimmedTimeline,
           message: trimmedMessage,
@@ -881,8 +926,9 @@ export function ContactSection({
         ok?: boolean;
         saved?: boolean;
         delivered?: boolean;
+        partialSuccess?: boolean;
         inquiryId?: string;
-        validation?: ValidationFeedback;
+        delivery?: DeliveryChannelsStatus;
         error?: string;
         retryable?: boolean;
       }
@@ -904,28 +950,32 @@ export function ContactSection({
       if (submitData?.inquiryId) {
         pendingInquiryIdRef.current = submitData.inquiryId;
       }
+      if (submitData?.delivery) {
+        setDeliveryStatus(submitData.delivery);
+      }
 
-      const wasDelivered = Boolean(
-        submitRes.ok && submitData?.ok && (submitData.delivered ?? submitData.saved)
+      const sheetsConfirmed = submitData?.delivery
+        ? submitData.delivery.sheets === 'succeeded'
+        : Boolean(submitData?.saved);
+      const emailConfirmed = submitData?.delivery
+        ? submitData.delivery.email === 'succeeded'
+        : Boolean(submitData?.delivered);
+
+      const fullyConfirmed = Boolean(
+        submitRes.ok && submitData?.ok && sheetsConfirmed && emailConfirmed
       );
 
-      if (!wasDelivered) {
-        if (submitData?.validation && submitData.validation.status !== 'ACCEPT') {
-          setValidationFeedback(submitData.validation);
-          clearPendingInquiryId();
-          if (submitData.validation.status === 'CLARIFICATION_REQUIRED') {
-            messageInputRef.current?.focus();
-          }
-        } else if (submitRes.redirected || looksLikeHtml || (submitRes.ok && !submitData)) {
+      if (!fullyConfirmed) {
+        if (submitRes.redirected || looksLikeHtml || (submitRes.ok && !submitData)) {
           setError(
-            'Your browser session or preview proxy intercepted this request before it reached the studio server. Please refresh the page (or open the app in a new tab) and click Retry—your details are preserved.'
+            'Your browser session or server preview intercepted this request before it reached the studio server. Please refresh the page and click Retry—your details are preserved.'
           );
           setRetryableError(true);
         } else {
           const fallbackMessage =
             submitRes.status >= 502 && submitRes.status <= 504
-              ? 'The studio server could not complete delivery right now. Your details are preserved—please click Retry in a moment.'
-              : `Unable to send your inquiry (error ${submitRes.status}). Your details are preserved—please try again or contact a founder directly.`;
+              ? 'The studio server could not complete full delivery right now. Your details are preserved—please click Retry in a moment.'
+              : `Unable to complete your inquiry (error ${submitRes.status}). Your details are preserved—please try again or contact a founder directly.`;
           setError(submitData?.error || fallbackMessage);
           setRetryableError(submitData?.retryable ?? submitRes.status >= 500);
         }
@@ -934,18 +984,39 @@ export function ContactSection({
 
       const resolvedId = submitData?.inquiryId || inquiryId;
       clearPendingInquiryId();
+      setDeliveryStatus(null);
       setSubmittedRecord({
         inquiryId: resolvedId,
-        category: inquiryType || submitData?.validation?.category || 'Studio Inquiry',
+        fullName: trimmedName,
+        email: trimmedEmail,
+        category: servicesDisplay || 'Studio Inquiry',
         phone: trimmedPhone,
         budget: trimmedBudget,
         timeline: trimmedTimeline,
+        message: trimmedMessage,
       });
+
+      // Clear form inputs only after both Google Sheets and Email are confirmed
+      setFullName('');
+      setEmail('');
+      setPhone('');
+      setSelectedServices([]);
+      selectedServicesRef.current = [];
+      setBudget('');
+      setTimeline('');
+      setMessage('');
+      messageRef.current = '';
+      originalInputRef.current = '';
+      lastGeneratedTextRef.current = null;
+      manualEditLockRef.current = false;
+      setWebsite('');
+      setEnhanceStatusMessage('');
+      setEnhanceStatusTone('neutral');
     } catch (err) {
       const isTimeout = err instanceof Error && err.name === 'AbortError';
       setError(
         isTimeout
-          ? 'The request took longer than expected while verifying or sending your inquiry. Your details are preserved—please click Retry.'
+          ? 'The request took longer than expected while saving or sending your inquiry. Your details are preserved—please click Retry.'
           : 'A network issue interrupted your submission. Your details are preserved—please click Retry to finish sending.'
       );
       setRetryableError(true);
@@ -969,8 +1040,8 @@ export function ContactSection({
     setFullName('');
     setEmail('');
     setPhone('');
-    setInquiryType('');
-    inquiryTypeRef.current = '';
+    setSelectedServices([]);
+    selectedServicesRef.current = [];
     setBudget('');
     setTimeline('');
     setMessage('');
@@ -978,10 +1049,12 @@ export function ContactSection({
     originalInputRef.current = '';
     lastGeneratedTextRef.current = null;
     manualEditLockRef.current = false;
+    enhanceCooldownUntilRef.current = 0;
+    setEnhanceQuotaExhausted(false);
     setWebsite('');
     setError('');
     setRetryableError(false);
-    setValidationFeedback(null);
+    setDeliveryStatus(null);
     setEnhanceStatusMessage('');
     setEnhanceStatusTone('neutral');
     setEnhancePhase('idle');
@@ -1201,12 +1274,12 @@ export function ContactSection({
                 </h3>
 
                 <p className="font-body text-body-md text-[#525252] text-pretty leading-relaxed">
-                  Thank you, <span className="text-[#111111] font-semibold">{fullName.trim()}</span>. Your{' '}
+                  Thank you, <span className="text-[#111111] font-semibold">{submittedRecord.fullName}</span>. Your{' '}
                   <span className="text-[#111111] font-semibold">
                     {submittedRecord.category}
                   </span>{' '}
-                  brief has been delivered directly to our studio inbox. Both co-founders review every inquiry and will reply to{' '}
-                  <span className="text-[#111111] font-medium">{email.trim()}</span>
+                  brief has been saved and delivered directly to our studio inbox. Both co-founders review every inquiry and will reply to{' '}
+                  <span className="text-[#111111] font-medium">{submittedRecord.email}</span>
                   {submittedRecord.phone ? (
                     <>
                       {' '}or <span className="text-[#111111] font-medium tabular-nums">{submittedRecord.phone}</span>
@@ -1231,7 +1304,7 @@ export function ContactSection({
                     </div>
                   )}
                   <p className="font-body text-sm text-[#111111] line-clamp-3">
-                    {message.trim()}
+                    {submittedRecord.message}
                   </p>
                 </div>
 
@@ -1280,68 +1353,35 @@ export function ContactSection({
                 {error && (
                   <div
                     role="alert"
-                    className="rounded-2xl p-4 bg-[#FFF1F2] text-[#9F1239] border border-[#E11D48]/25 font-body text-body-md flex items-start justify-between gap-3"
+                    className="rounded-2xl p-4 bg-[#FFF1F2] text-[#9F1239] border border-[#E11D48]/25 font-body text-body-md flex flex-col gap-3"
                   >
-                    <div className="flex items-start gap-2.5">
-                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#E11D48]" aria-hidden="true" />
-                      <span>{error}</span>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-2.5">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#E11D48]" aria-hidden="true" />
+                        <span>{error}</span>
+                      </div>
+                      {retryableError && (
+                        <button
+                          type="button"
+                          onClick={() => void runUnifiedSubmit()}
+                          disabled={isBusy}
+                          className="shrink-0 min-h-[40px] rounded-full bg-[#E11D48] px-3.5 py-1.5 text-xs font-label text-white hover:bg-[#111111] transition-colors cursor-pointer"
+                        >
+                          Retry
+                        </button>
+                      )}
                     </div>
-                    {retryableError && (
-                      <button
-                        type="button"
-                        onClick={() => void runUnifiedSubmit()}
-                        disabled={isBusy}
-                        className="shrink-0 min-h-[40px] rounded-full bg-[#E11D48] px-3.5 py-1.5 text-xs font-label text-white hover:bg-[#111111] transition-colors cursor-pointer"
-                      >
-                        Retry
-                      </button>
+                    {deliveryStatus && (
+                      <div className="flex flex-wrap items-center gap-3 pl-6 font-mono text-[10.5px] uppercase tracking-[0.08em]">
+                        <span className={deliveryStatus.sheets === 'succeeded' ? 'text-[#0F766E]' : 'text-[#9F1239]'}>
+                          Sheet Log: {deliveryStatus.sheets === 'succeeded' ? 'Saved' : 'Pending'}
+                        </span>
+                        <span className="text-[#111111]/25">•</span>
+                        <span className={deliveryStatus.email === 'succeeded' ? 'text-[#0F766E]' : 'text-[#9F1239]'}>
+                          Studio Email: {deliveryStatus.email === 'succeeded' ? 'Sent' : 'Pending'}
+                        </span>
+                      </div>
                     )}
-                  </div>
-                )}
-
-                {validationFeedback && validationFeedback.status === 'ACCEPT' && (
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    className="rounded-2xl p-4 bg-[#ECFDF5] text-[#065F46] border border-[#0F766E]/25 font-body text-sm flex items-start gap-2.5"
-                  >
-                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[#0F766E]" aria-hidden="true" />
-                    <div className="flex flex-col gap-0.5">
-                      <span className="font-medium">{validationFeedback.suggested_message}</span>
-                      <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#0F766E]">
-                        Category: {validationFeedback.category}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {validationFeedback && validationFeedback.status === 'CLARIFICATION_REQUIRED' && (
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    className="rounded-2xl p-4 bg-[#FFFBEB] text-[#78350F] border border-[#D97706]/25 font-body text-sm flex items-start gap-2.5"
-                  >
-                    <MessageSquareMore className="w-4 h-4 shrink-0 mt-0.5 text-[#D97706]" aria-hidden="true" />
-                    <div className="flex flex-col gap-1">
-                      <span className="font-medium leading-relaxed">
-                        {validationFeedback.suggested_message}
-                      </span>
-                      <span className="text-xs text-[#92400E]">
-                        Tip: mention what you want to create (e.g., website, UI/UX, branding, or video) and any goals or timeline.
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {validationFeedback && validationFeedback.status === 'REJECT' && (
-                  <div
-                    role="alert"
-                    className="rounded-2xl p-4 bg-[#FFF1F2] text-[#881337] border border-[#E11D48]/25 font-body text-sm flex items-start gap-2.5"
-                  >
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#E11D48]" aria-hidden="true" />
-                    <span className="leading-relaxed">
-                      {validationFeedback.suggested_message}
-                    </span>
                   </div>
                 )}
 
@@ -1412,9 +1452,9 @@ export function ContactSection({
                   </label>
 
                   <InquiryTypeSelect
-                    value={inquiryType}
+                    values={selectedServices}
                     disabled={isBusy}
-                    onChange={handleServiceChange}
+                    onChange={handleServicesChange}
                   />
                 </div>
 
@@ -1518,8 +1558,8 @@ export function ContactSection({
                         <Sparkles className="w-3.5 h-3.5 shrink-0 text-[#E11D48]/70" aria-hidden="true" />
                         <span className="text-[#737373]">
                           {enhanceQuotaExhausted
-                            ? 'AI enhancement limit reached for now—you can type and send your inquiry normally.'
-                            : 'Select a service or pause typing to let AI refine your description.'}
+                            ? 'AI enhancement is resting for a moment—you can type and send your inquiry normally.'
+                            : 'Select one or more services or pause typing to let AI refine your description.'}
                         </span>
                       </>
                     )}
@@ -1537,7 +1577,7 @@ export function ContactSection({
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                         <span className="font-label text-label-lg uppercase tracking-wider">
-                          Sending Inquiry...
+                          Sending your inquiry...
                         </span>
                       </>
                     ) : (

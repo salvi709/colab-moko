@@ -1,8 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getIntegrationStatus, getPublicContactConfig } from './contactConfig.ts';
+import { probeGoogleSheetsHealth } from './googleSheetsService.ts';
 import {
-  deliverInquiryByEmail,
   findVerifiedReusableEntry,
+  orchestrateInquirySubmission,
 } from './inquiryOrchestrator.ts';
 import {
   DEFAULT_STATUS_MESSAGES,
@@ -181,9 +182,12 @@ async function readJsonBody(
 
 export async function handleHealthRequest(req: NodeHttpRequest, res: NodeHttpResponse): Promise<void> {
   if (!enforceMethod(req, res, 'GET')) return;
+  const shouldProbeSheets = Boolean(req.url && /[?&]probe=sheets(?:&|$)/.test(req.url));
+  const sheetsHealth = shouldProbeSheets ? await probeGoogleSheetsHealth() : undefined;
   sendJson(res, 200, {
     ok: true,
     ...getIntegrationStatus(),
+    ...(sheetsHealth ? { sheetsHealth } : {}),
   });
 }
 
@@ -339,7 +343,11 @@ export async function handleInquiryValidateRequest(
     return;
   }
 
-  const body = parsedBody.body as { inquiryType?: unknown; message?: unknown } | null;
+  const body = parsedBody.body as {
+    inquiryType?: unknown;
+    selectedServices?: unknown;
+    message?: unknown;
+  } | null;
   if (!body || typeof body !== 'object') {
     sendJson(res, 400, {
       ok: false,
@@ -349,13 +357,17 @@ export async function handleInquiryValidateRequest(
     return;
   }
 
-  const rawType = sanitizeField(body.inquiryType, 80);
+  const rawType = Array.isArray(body.selectedServices)
+    ? body.selectedServices.map((s) => sanitizeField(s, 80)).filter(Boolean).join(', ')
+    : Array.isArray(body.inquiryType)
+      ? body.inquiryType.map((s) => sanitizeField(s, 80)).filter(Boolean).join(', ')
+      : sanitizeField(body.inquiryType, 240);
   const inquiryType = normalizeAllowedService(rawType) || rawType;
   const message = sanitizeMultilineField(body.message, 2500);
   if (!message && !inquiryType) {
     sendJson(res, 400, {
       ok: false,
-      error: 'Please select a service or enter a brief project description.',
+      error: 'Please select at least one service or enter a brief project description.',
       retryable: false,
     });
     return;
@@ -408,6 +420,7 @@ export async function handleInquirySubmitRequest(
       {
         ok: false,
         saved: false,
+        delivered: false,
         error: 'Too many submission attempts. Please wait a moment and try again.',
         retryable: true,
       },
@@ -421,6 +434,7 @@ export async function handleInquirySubmitRequest(
     sendJson(res, parsedBody.statusCode, {
       ok: false,
       saved: false,
+      delivered: false,
       error: parsedBody.error,
       retryable: false,
     });
@@ -432,6 +446,7 @@ export async function handleInquirySubmitRequest(
     sendJson(res, 400, {
       ok: false,
       saved: false,
+      delivered: false,
       error: parsed.error,
       retryable: false,
     });
@@ -469,6 +484,7 @@ export async function handleInquirySubmitRequest(
     sendJson(res, 422, {
       ok: false,
       saved: false,
+      delivered: false,
       validation,
       error: validation.suggested_message,
       retryable: false,
@@ -477,11 +493,12 @@ export async function handleInquirySubmitRequest(
   }
 
   try {
-    const outcome = await deliverInquiryByEmail(submission, validation);
+    const outcome = await orchestrateInquirySubmission(submission, validation);
     sendJson(res, outcome.statusCode, {
       ok: outcome.ok,
       saved: outcome.saved,
-      delivered: outcome.saved,
+      delivered: outcome.delivered,
+      partialSuccess: outcome.partialSuccess,
       inquiryId: outcome.inquiryId,
       submittedAt: outcome.submittedAt,
       deduplicated: outcome.deduplicated,
@@ -497,6 +514,7 @@ export async function handleInquirySubmitRequest(
       ok: false,
       saved: false,
       delivered: false,
+      partialSuccess: false,
       error:
         'Your inquiry was approved, but we hit a temporary issue delivering it. Your details are preserved—please retry in a moment.',
       retryable: true,

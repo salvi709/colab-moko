@@ -10,6 +10,11 @@ import {
   type InquiryDeliveryRecord,
 } from './emailService.ts';
 import {
+  GoogleSheetsDeliveryError,
+  sendInquiryToGoogleSheets,
+  type GoogleSheetsDeliveryResult,
+} from './googleSheetsService.ts';
+import {
   defaultInquiryLedger,
   type DestinationState,
   type InquiryDeliveryLedger,
@@ -19,29 +24,35 @@ import {
 export const INQUIRY_ID_PATTERN = /^[a-zA-Z0-9_-]{8,80}$/;
 
 export interface InquiryDeliveryDependencies {
+  deliverSheets: (record: InquiryDeliveryRecord) => Promise<GoogleSheetsDeliveryResult>;
   deliverEmail: (record: InquiryDeliveryRecord) => Promise<EmailDeliveryResult>;
   ledger: InquiryDeliveryLedger;
   retryDelayMs?: number;
   now?: () => Date;
 }
 
-export interface EmailDeliveryOutcome {
+export interface DualDeliveryOutcome {
   ok: boolean;
   saved: boolean;
+  delivered: boolean;
+  partialSuccess: boolean;
   statusCode: number;
   inquiryId: string;
   submittedAt: string;
   deduplicated: boolean;
   retryable: boolean;
-  provider?: 'resend';
+  provider: 'dual';
   error?: string;
   delivery: {
+    sheets: 'succeeded' | 'failed';
     email: 'succeeded' | 'failed';
   };
 }
 
+export type EmailDeliveryOutcome = DualDeliveryOutcome;
+
 const DEFAULT_RETRY_DELAY_MS = 350;
-const inFlightByKey = new Map<string, Promise<EmailDeliveryOutcome>>();
+const inFlightByKey = new Map<string, Promise<DualDeliveryOutcome>>();
 
 export function normalizeOrGenerateInquiryId(rawId?: string): string {
   if (typeof rawId === 'string') {
@@ -54,11 +65,16 @@ export function normalizeOrGenerateInquiryId(rawId?: string): string {
 }
 
 export function computeInquiryFingerprint(submission: ValidatedInquirySubmission): string {
+  const servicesList =
+    submission.selectedServices && submission.selectedServices.length > 0
+      ? [...submission.selectedServices].map((s) => s.trim().toLowerCase()).sort().join(',')
+      : submission.inquiryType.trim().toLowerCase();
+
   const normalized = [
     submission.fullName.trim().toLowerCase(),
     submission.email.trim().toLowerCase(),
     submission.phone.replace(/\D/g, ''),
-    submission.inquiryType.trim().toLowerCase(),
+    servicesList,
     (submission.budget ?? '').trim().toLowerCase(),
     (submission.timeline ?? '').trim().toLowerCase(),
     submission.message.replace(/\s+/g, ' ').trim().toLowerCase(),
@@ -75,15 +91,27 @@ function toEmailDeliveryError(err: unknown): EmailDeliveryError {
   });
 }
 
-async function runEmailWithSingleRetry(
+function toSheetsDeliveryError(err: unknown): GoogleSheetsDeliveryError {
+  if (err instanceof GoogleSheetsDeliveryError) return err;
+  return new GoogleSheetsDeliveryError(
+    'UPSTREAM_ERROR',
+    'Google Sheets storage failed unexpectedly.',
+    {
+      retryable: true,
+      statusCode: 502,
+    }
+  );
+}
+
+async function runDestinationWithSingleRetry<T, E extends EmailDeliveryError | GoogleSheetsDeliveryError>(
   inquiryId: string,
+  destinationName: 'sheets' | 'email',
   state: DestinationState,
-  fn: () => Promise<EmailDeliveryResult>,
+  fn: () => Promise<T>,
+  normalizeError: (err: unknown) => E,
   retryDelayMs: number,
   now: () => Date
-): Promise<
-  { ok: true; value: EmailDeliveryResult; state: DestinationState } | { ok: false; state: DestinationState }
-> {
+): Promise<{ ok: true; value: T; state: DestinationState } | { ok: false; state: DestinationState }> {
   const nextState: DestinationState = { ...state };
   const maxAttemptsThisRequest = 2;
 
@@ -100,18 +128,19 @@ async function runEmailWithSingleRetry(
       nextState.retryable = false;
 
       console.info(
-        `[inquiry:${inquiryId}] destination=email provider=${value.provider} status=succeeded attempts=${nextState.attempts}`
+        `[inquiry:${inquiryId}] destination=${destinationName} status=succeeded attempts=${nextState.attempts}`
       );
       return { ok: true, value, state: nextState };
     } catch (err) {
-      const normalizedErr = toEmailDeliveryError(err);
+      const normalizedErr = normalizeError(err);
       nextState.status = 'failed';
       nextState.errorCode = normalizedErr.code;
       nextState.errorMessage = normalizedErr.message;
       nextState.retryable = normalizedErr.retryable;
 
-      console.warn(
-        `[inquiry:${inquiryId}] destination=email status=failed attempt=${nextState.attempts} code=${normalizedErr.code} retryable=${normalizedErr.retryable}`
+      const logFn = normalizedErr.code === 'NOT_CONFIGURED' ? console.info : console.warn;
+      logFn(
+        `[inquiry:${inquiryId}] destination=${destinationName} status=failed attempt=${nextState.attempts} code=${normalizedErr.code} retryable=${normalizedErr.retryable}`
       );
 
       if (!normalizedErr.retryable || attempt >= maxAttemptsThisRequest) {
@@ -127,46 +156,95 @@ async function runEmailWithSingleRetry(
   return { ok: false, state: nextState };
 }
 
-function buildEmailFailureFeedback(entry: InquiryLedgerEntry): {
+function buildDualFailureFeedback(entry: InquiryLedgerEntry): {
   statusCode: number;
   retryable: boolean;
   message: string;
 } {
+  const sheetsState = entry.destinations.sheets;
   const emailState = entry.destinations.email;
-  const errCode = emailState.errorCode;
+  const sheetsOk = sheetsState.status === 'succeeded';
+  const emailOk = emailState.status === 'succeeded';
 
-  if (errCode === 'NOT_CONFIGURED' || errCode === 'INVALID_CONFIG') {
+  const sheetsCode = sheetsState.errorCode;
+  const emailCode = emailState.errorCode;
+
+  const isConfigOrAuthIssue = (code?: string) =>
+    code === 'NOT_CONFIGURED' || code === 'INVALID_CONFIG' || code === 'AUTH_FAILED';
+
+  const isTimeoutIssue = (code?: string) => code === 'TIMEOUT';
+
+  if (sheetsOk && !emailOk) {
+    if (isConfigOrAuthIssue(emailCode)) {
+      return {
+        statusCode: 503,
+        retryable: false,
+        message:
+          'Your inquiry was saved to our Moko Studio log, but email notification could not be sent due to mail configuration. Your details are preserved—please contact a founder directly via WhatsApp.',
+      };
+    }
+    return {
+      statusCode: isTimeoutIssue(emailCode) ? 504 : 502,
+      retryable: Boolean(emailState.retryable ?? true),
+      message:
+        'Your inquiry was saved to our studio sheet, but the email notification could not be delivered yet. Click Retry to send the email without creating a duplicate record.',
+    };
+  }
+
+  if (!sheetsOk && emailOk) {
+    if (sheetsCode === 'NOT_CONFIGURED') {
+      return {
+        statusCode: 503,
+        retryable: false,
+        message:
+          'Your inquiry email was delivered to our inbox, but our spreadsheet log is not configured yet. Your details are preserved and our team has received your email.',
+      };
+    }
+    if (sheetsCode === 'AUTH_FAILED' || sheetsCode === 'INVALID_CONFIG') {
+      return {
+        statusCode: 503,
+        retryable: true,
+        message:
+          'Your inquiry email reached our studio inbox, but saving to our Google Sheet was rejected due to webhook authorization or configuration. Your details are preserved—click Retry once updated without resending the email.',
+      };
+    }
+    return {
+      statusCode: isTimeoutIssue(sheetsCode) ? 504 : 502,
+      retryable: Boolean(sheetsState.retryable ?? true),
+      message:
+        'Your inquiry email reached our studio inbox, but saving to our Google Sheet failed temporarily. Click Retry to record it safely without resending the email.',
+    };
+  }
+
+  // Both failed
+  const bothNonRetryable =
+    isConfigOrAuthIssue(sheetsCode) && isConfigOrAuthIssue(emailCode);
+  const anyTimeout = isTimeoutIssue(sheetsCode) || isTimeoutIssue(emailCode);
+  const anyRetryable = Boolean(sheetsState.retryable || emailState.retryable);
+
+  if (bothNonRetryable) {
     return {
       statusCode: 503,
       retryable: false,
       message:
-        'Our email delivery configuration is incomplete right now. Your details are preserved—please try again shortly or reach a founder directly via WhatsApp.',
+        'Online inquiry delivery is not fully configured on this server yet. Your details are preserved—please reach a founder directly via WhatsApp or email.',
     };
   }
 
-  if (errCode === 'AUTH_FAILED') {
-    return {
-      statusCode: 503,
-      retryable: false,
-      message:
-        'Our email service authorization needs attention before inquiries can be delivered. Your details are preserved—please contact a founder directly via WhatsApp.',
-    };
-  }
-
-  if (errCode === 'TIMEOUT') {
+  if (anyTimeout) {
     return {
       statusCode: 504,
       retryable: true,
       message:
-        'Sending your inquiry took longer than expected. Your details are preserved—please click Send Inquiry to try again.',
+        'Sending your inquiry took longer than expected. Your details are preserved—please click Retry to finish.',
     };
   }
 
   return {
     statusCode: 502,
-    retryable: Boolean(emailState.retryable ?? true),
+    retryable: anyRetryable,
     message:
-      'Your inquiry passed verification, but we hit a temporary issue delivering it to our inbox. Your details are preserved—please try again in a moment.',
+      'We could not confirm delivery of your inquiry right now. Your details are preserved—please click Retry or reach us directly via WhatsApp.',
   };
 }
 
@@ -187,17 +265,18 @@ export async function findVerifiedReusableEntry(
 }
 
 const DEFAULT_DEPS: InquiryDeliveryDependencies = {
+  deliverSheets: sendInquiryToGoogleSheets,
   deliverEmail: sendInquiryEmail,
   ledger: defaultInquiryLedger,
   retryDelayMs: DEFAULT_RETRY_DELAY_MS,
   now: () => new Date(),
 };
 
-export async function deliverInquiryByEmail(
+export async function orchestrateInquirySubmission(
   submission: ValidatedInquirySubmission,
   validation: InquiryValidationResult,
   customDeps?: Partial<InquiryDeliveryDependencies>
-): Promise<EmailDeliveryOutcome> {
+): Promise<DualDeliveryOutcome> {
   if (validation.status !== 'ACCEPT') {
     throw new Error('Refused to deliver an inquiry that has not been classified as ACCEPT.');
   }
@@ -224,7 +303,7 @@ export async function deliverInquiryByEmail(
     return { ...result, deduplicated: true };
   }
 
-  const executionPromise = (async (): Promise<EmailDeliveryOutcome> => {
+  const executionPromise = (async (): Promise<DualDeliveryOutcome> => {
     let entry: InquiryLedgerEntry | null = null;
     if (requestedId) {
       const byId = await deps.ledger.getById(requestedId);
@@ -236,7 +315,11 @@ export async function deliverInquiryByEmail(
       entry = await deps.ledger.findRecentByFingerprint(fingerprint);
     }
 
-    if (entry && entry.destinations.email.status === 'succeeded') {
+    if (
+      entry &&
+      entry.destinations.sheets.status === 'succeeded' &&
+      entry.destinations.email.status === 'succeeded'
+    ) {
       if (entry.status !== 'completed') {
         entry.status = 'completed';
         entry.updatedAt = now().toISOString();
@@ -246,13 +329,16 @@ export async function deliverInquiryByEmail(
       return {
         ok: true,
         saved: true,
+        delivered: true,
+        partialSuccess: false,
         statusCode: 200,
         inquiryId: entry.inquiryId,
         submittedAt: entry.submittedAt,
         deduplicated: true,
         retryable: false,
-        provider: 'resend',
+        provider: 'dual',
         delivery: {
+          sheets: 'succeeded',
           email: 'succeeded',
         },
       };
@@ -277,6 +363,7 @@ export async function deliverInquiryByEmail(
           confidence: validation.confidence,
         },
         destinations: {
+          sheets: { status: 'pending', attempts: 0 },
           email: { status: 'pending', attempts: 0 },
         },
       };
@@ -299,57 +386,117 @@ export async function deliverInquiryByEmail(
       aiConfidence: entry.validation.confidence,
     };
 
-    const emailOutcome = await runEmailWithSingleRetry(
-      entry.inquiryId,
-      entry.destinations.email,
-      () => deps.deliverEmail(record),
-      retryDelayMs,
-      now
-    );
+    const sheetsAlreadyDone = entry.destinations.sheets.status === 'succeeded';
+    const emailAlreadyDone = entry.destinations.email.status === 'succeeded';
 
-    if (emailOutcome.ok) {
+    const [sheetsOutcome, emailOutcome] = await Promise.all([
+      sheetsAlreadyDone
+        ? Promise.resolve({
+            ok: true as const,
+            value: {
+              provider: 'google-apps-script' as const,
+              deduplicated: true,
+              externalRef: entry.destinations.sheets.externalRef ?? entry.inquiryId,
+            },
+            state: entry.destinations.sheets,
+          })
+        : runDestinationWithSingleRetry(
+            entry.inquiryId,
+            'sheets',
+            entry.destinations.sheets,
+            () => deps.deliverSheets(record),
+            toSheetsDeliveryError,
+            retryDelayMs,
+            now
+          ),
+      emailAlreadyDone
+        ? Promise.resolve({
+            ok: true as const,
+            value: {
+              provider: 'resend' as const,
+              messageId: entry.destinations.email.externalRef ?? entry.inquiryId,
+            },
+            state: entry.destinations.email,
+          })
+        : runDestinationWithSingleRetry(
+            entry.inquiryId,
+            'email',
+            entry.destinations.email,
+            () => deps.deliverEmail(record),
+            toEmailDeliveryError,
+            retryDelayMs,
+            now
+          ),
+    ]);
+
+    if (sheetsOutcome.ok && !sheetsAlreadyDone) {
+      sheetsOutcome.state.provider = sheetsOutcome.value.provider;
+      sheetsOutcome.state.externalRef = sheetsOutcome.value.externalRef;
+    }
+    if (emailOutcome.ok && !emailAlreadyDone) {
       emailOutcome.state.provider = emailOutcome.value.provider;
       emailOutcome.state.externalRef = emailOutcome.value.messageId;
     }
 
+    entry.destinations.sheets = sheetsOutcome.state;
     entry.destinations.email = emailOutcome.state;
     entry.updatedAt = now().toISOString();
-    entry.status = emailOutcome.ok ? 'completed' : 'pending';
+
+    const bothSucceeded = sheetsOutcome.ok && emailOutcome.ok;
+    const partialSuccess = (sheetsOutcome.ok || emailOutcome.ok) && !bothSucceeded;
+    entry.status = bothSucceeded ? 'completed' : partialSuccess ? 'partial' : 'pending';
     await deps.ledger.save(entry);
 
-    if (emailOutcome.ok) {
-      console.info(`[inquiry:${entry.inquiryId}] status=completed provider=resend`);
+    if (bothSucceeded) {
+      const wasRetryCompletion = sheetsAlreadyDone || emailAlreadyDone;
+      console.info(
+        `[inquiry:${entry.inquiryId}] status=completed sheets=succeeded email=succeeded retryCompletion=${wasRetryCompletion}`
+      );
       return {
         ok: true,
         saved: true,
-        statusCode: 201,
+        delivered: true,
+        partialSuccess: false,
+        statusCode: wasRetryCompletion ? 200 : 201,
         inquiryId: entry.inquiryId,
         submittedAt: entry.submittedAt,
         deduplicated: false,
         retryable: false,
-        provider: emailOutcome.value.provider,
+        provider: 'dual',
         delivery: {
+          sheets: 'succeeded',
           email: 'succeeded',
         },
       };
     }
 
-    const feedback = buildEmailFailureFeedback(entry);
-    console.warn(
-      `[inquiry:${entry.inquiryId}] status=failed code=${entry.destinations.email.errorCode ?? 'UNKNOWN'} retryable=${feedback.retryable}`
+    const feedback = buildDualFailureFeedback(entry);
+    const failedCodes = [
+      !sheetsOutcome.ok ? entry.destinations.sheets.errorCode : null,
+      !emailOutcome.ok ? entry.destinations.email.errorCode : null,
+    ].filter(Boolean);
+    const onlyUnconfigured =
+      failedCodes.length > 0 && failedCodes.every((code) => code === 'NOT_CONFIGURED');
+    const summaryLogFn = onlyUnconfigured ? console.info : console.warn;
+    summaryLogFn(
+      `[inquiry:${entry.inquiryId}] status=${entry.status} sheets=${entry.destinations.sheets.status}(${entry.destinations.sheets.errorCode ?? 'ok'}) email=${entry.destinations.email.status}(${entry.destinations.email.errorCode ?? 'ok'}) retryable=${feedback.retryable}`
     );
 
     return {
       ok: false,
       saved: false,
+      delivered: false,
+      partialSuccess,
       statusCode: feedback.statusCode,
       inquiryId: entry.inquiryId,
       submittedAt: entry.submittedAt,
       deduplicated: false,
       retryable: feedback.retryable,
+      provider: 'dual',
       error: feedback.message,
       delivery: {
-        email: 'failed',
+        sheets: sheetsOutcome.ok ? 'succeeded' : 'failed',
+        email: emailOutcome.ok ? 'succeeded' : 'failed',
       },
     };
   })();
@@ -368,3 +515,5 @@ export async function deliverInquiryByEmail(
     }
   }
 }
+
+export const deliverInquiryByEmail = orchestrateInquirySubmission;
