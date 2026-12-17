@@ -19,23 +19,30 @@ export function HeroSection({ onInspectHeroMedia }: HeroSectionProps) {
 
     const mm = gsap.matchMedia();
 
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const ctx = gsap.context(() => {
-        // Oversized background word glides horizontally with scroll
-        gsap.fromTo(
-          bgWordRef.current,
-          { xPercent: -7 },
-          {
-            xPercent: 7,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: section,
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: 0.65,
-            },
-          }
-        );
+    mm.add(
+      {
+        desktop: '(min-width: 768px) and (prefers-reduced-motion: no-preference)',
+        mobile: '(max-width: 767px) and (prefers-reduced-motion: no-preference)',
+      },
+      (context) => {
+        const isDesktop = Boolean(context.conditions?.desktop);
+        const shift = isDesktop ? 7 : 3;
+        const ctx = gsap.context(() => {
+          // Oversized background word glides horizontally with scroll
+          gsap.fromTo(
+            bgWordRef.current,
+            { xPercent: -shift },
+            {
+              xPercent: shift,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: section,
+                start: 'top bottom',
+                end: 'bottom top',
+                scrub: 0.65,
+              },
+            }
+          );
 
         // Floating creative annotation drift
         gsap.fromTo(
@@ -104,7 +111,12 @@ export function HeroSection({ onInspectHeroMedia }: HeroSectionProps) {
     e.preventDefault();
     const workSection = document.getElementById('work');
     if (workSection) {
-      const headerOffset = window.innerWidth < 640 ? 64 : 80;
+      const headerEl = document.querySelector('header');
+      const headerOffset = headerEl
+        ? Math.round(headerEl.getBoundingClientRect().height)
+        : window.innerWidth < 768
+          ? 64
+          : 80;
       const top =
         workSection.getBoundingClientRect().top + window.scrollY - headerOffset;
       window.scrollTo({
@@ -139,7 +151,7 @@ export function HeroSection({ onInspectHeroMedia }: HeroSectionProps) {
       topSlot={
         <div
           ref={floatTagRef}
-          className="hidden md:flex items-center justify-between mb-8 will-change-transform"
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-5 md:mb-8 will-change-transform"
         >
           <FloatingStudioMarker
             label="Creative Direction"

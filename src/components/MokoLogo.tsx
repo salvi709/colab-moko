@@ -90,7 +90,7 @@ export function MokoLogo({
         stroke={dotColor}
         strokeWidth="12"
         fill="none"
-        className={`transition-transform duration-300 ease-out origin-[302.5px_66px] group-hover:scale-[1.06] ${dotClassName}`}
+        className={`transition-transform duration-300 ease-out origin-[302.5px_66px] [@media(hover:hover)]:group-hover:scale-[1.06] ${dotClassName}`}
       />
     </svg>
   );

@@ -34,71 +34,79 @@ export function PhilosophySection() {
 
     const mm = gsap.matchMedia();
 
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const ctx = gsap.context(() => {
-        gsap.fromTo(
-          bgWordRef.current,
-          { xPercent: 8 },
-          {
-            xPercent: -10,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: section,
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: 0.7,
-            },
-          }
-        );
+    mm.add(
+      {
+        desktop: '(min-width: 768px) and (prefers-reduced-motion: no-preference)',
+        mobile: '(max-width: 767px) and (prefers-reduced-motion: no-preference)',
+      },
+      (context) => {
+        const isDesktop = Boolean(context.conditions?.desktop);
+        const shift = isDesktop ? 8 : 3;
+        const ctx = gsap.context(() => {
+          gsap.fromTo(
+            bgWordRef.current,
+            { xPercent: shift },
+            {
+              xPercent: -shift,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: section,
+                start: 'top bottom',
+                end: 'bottom top',
+                scrub: 0.7,
+              },
+            }
+          );
 
-        gsap.fromTo(
-          topBarRef.current,
-          { opacity: 0, y: 18 },
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.65,
-            ease: 'power3.out',
-            scrollTrigger: {
-              trigger: topBarRef.current,
-              start: 'top 86%',
-              once: true,
-            },
-          }
-        );
+          gsap.fromTo(
+            topBarRef.current,
+            { opacity: 0, y: 18 },
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.65,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: topBarRef.current,
+                start: 'top 86%',
+                once: true,
+              },
+            }
+          );
 
-        gsap.fromTo(
-          headlineRef.current,
-          { opacity: 0.25, y: 30, scale: 0.96 },
-          {
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: headlineRef.current,
-              start: 'top 88%',
-              end: 'top 46%',
-              scrub: 0.55,
-            },
-          }
-        );
+          gsap.fromTo(
+            headlineRef.current,
+            { opacity: 0.35, y: isDesktop ? 30 : 18, scale: isDesktop ? 0.96 : 1 },
+            {
+              opacity: 1,
+              y: 0,
+              scale: 1,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: headlineRef.current,
+                start: 'top 88%',
+                end: isDesktop ? 'top 46%' : 'top 62%',
+                scrub: 0.55,
+              },
+            }
+          );
 
-        gsap.fromTo(
-          cardRef.current,
-          { opacity: 0, x: 28 },
-          {
-            opacity: 1,
-            x: 0,
-            duration: 0.75,
-            ease: 'power3.out',
-            scrollTrigger: {
-              trigger: cardRef.current,
-              start: 'top 84%',
-              once: true,
-            },
-          }
-        );
+          gsap.fromTo(
+            cardRef.current,
+            isDesktop ? { opacity: 0, x: 28 } : { opacity: 0, y: 18 },
+            {
+              opacity: 1,
+              x: 0,
+              y: 0,
+              duration: 0.7,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: cardRef.current,
+                start: 'top 86%',
+                once: true,
+              },
+            }
+          );
 
         gsap.fromTo(
           ruleRef.current,
@@ -132,10 +140,11 @@ export function PhilosophySection() {
             },
           }
         );
-      }, section);
+        }, section);
 
-      return () => ctx.revert();
-    });
+        return () => ctx.revert();
+      }
+    );
 
     return () => mm.revert();
   }, []);
@@ -235,18 +244,18 @@ export function PhilosophySection() {
               <div
                 key={pillar.index}
                 data-pillar-card
-                className="group rounded-[20px] p-5 sm:p-6 bg-white/[0.025] hover:bg-white/[0.055] border border-white/[0.07] hover:border-white/15 transition-all duration-200 flex flex-col gap-3"
+                className="group rounded-[20px] p-5 sm:p-6 bg-white/[0.025] [@media(hover:hover)]:hover:bg-white/[0.055] border border-white/[0.07] [@media(hover:hover)]:hover:border-white/15 transition-all duration-200 flex flex-col gap-3"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-xs text-[#E11D48] tabular-nums">
                     {pillar.index}
                   </span>
                   <span
-                    className="w-1.5 h-1.5 rounded-full bg-[#0F766E] group-hover:bg-[#E11D48] transition-colors"
+                    className="w-1.5 h-1.5 rounded-full bg-[#0F766E] [@media(hover:hover)]:group-hover:bg-[#E11D48] transition-colors"
                     aria-hidden="true"
                   />
                 </div>
-                <h3 className="font-headline text-title-lg text-[#FAFAF9] transition-transform duration-200 group-hover:translate-x-0.5">
+                <h3 className="font-headline text-title-lg text-[#FAFAF9] transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5">
                   {pillar.heading}
                 </h3>
                 <p className="font-body text-body-md text-[#A3A3A3] text-pretty">

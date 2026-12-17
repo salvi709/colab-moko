@@ -121,7 +121,7 @@ function renderInlineFormattedText(
         <a
           key={idx}
           href={`mailto:${contactEmail}`}
-          className="underline decoration-amber/80 underline-offset-2 font-medium text-deep-navy hover:text-light-secondary transition-colors"
+          className="underline decoration-amber/80 underline-offset-2 font-medium text-deep-navy [@media(hover:hover)]:hover:text-light-secondary transition-colors touch-manipulation break-words"
         >
           {part}
         </a>
@@ -228,6 +228,9 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
     quotaExhausted?: boolean;
   } | null>(null);
 
+  const [canHover, setCanHover] = useState(false);
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
+
   const prefersReducedMotion = useReducedMotion();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -245,21 +248,43 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
   );
 
   useEffect(() => {
-    if (!isOpen) return;
-    const container = scrollContainerRef.current;
-    if (!container) return;
-    if (messages.length > 1 || isLoading || errorState) {
-      container.scrollTop = container.scrollHeight;
-    } else {
-      container.scrollTop = 0;
-    }
-  }, [isOpen, messages, isLoading, errorState]);
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const sync = () => setCanHover(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setViewportHeight(null);
+      return;
+    }
+
+    const mobileMq = window.matchMedia('(max-width: 639px)');
+    const prevOverflow = document.body.style.overflow;
+    if (mobileMq.matches) {
+      document.body.style.overflow = 'hidden';
+    }
+
+    const updateViewport = () => {
+      if (!mobileMq.matches) {
+        setViewportHeight(null);
+        return;
+      }
+      const nextHeight = window.visualViewport?.height ?? window.innerHeight;
+      setViewportHeight(Math.round(nextHeight));
+    };
+
+    updateViewport();
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', updateViewport);
+    window.addEventListener('resize', updateViewport);
 
     const focusTimer = window.setTimeout(() => {
-      inputRef.current?.focus();
+      if (!mobileMq.matches) {
+        inputRef.current?.focus();
+      }
     }, 180);
 
     const handleEscape = (event: globalThis.KeyboardEvent) => {
@@ -270,10 +295,24 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
     window.addEventListener('keydown', handleEscape);
 
     return () => {
+      document.body.style.overflow = prevOverflow;
+      vv?.removeEventListener('resize', updateViewport);
+      window.removeEventListener('resize', updateViewport);
       window.clearTimeout(focusTimer);
       window.removeEventListener('keydown', handleEscape);
     };
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    if (messages.length > 1 || isLoading || errorState) {
+      container.scrollTop = container.scrollHeight;
+    } else {
+      container.scrollTop = 0;
+    }
+  }, [isOpen, messages, isLoading, errorState]);
 
   const sendConversation = async (conversation: ChatMessage[]) => {
     if (inFlightRef.current) return;
@@ -474,8 +513,13 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                 duration: prefersReducedMotion ? 0 : 0.26,
                 ease: GLASS_EASE,
               }}
-              style={{ transformOrigin: 'bottom right' }}
-              className="pointer-events-auto mb-1 sm:mb-3 w-full sm:w-[408px] h-[min(520px,calc(100dvh-2rem))] sm:h-[min(600px,calc(100dvh-7.5rem))] rounded-[24px] sm:rounded-[28px] moko-glass-panel relative flex flex-col overflow-hidden"
+              style={{
+                transformOrigin: 'bottom right',
+                ...(viewportHeight !== null
+                  ? { height: `${Math.max(300, Math.min(520, viewportHeight - 84))}px` }
+                  : {}),
+              }}
+              className="pointer-events-auto mb-1 sm:mb-3 w-full sm:w-[408px] h-[min(520px,calc(100dvh-5.25rem))] sm:h-[min(600px,calc(100dvh-7.5rem))] rounded-[24px] sm:rounded-[28px] moko-glass-panel relative flex flex-col overflow-hidden"
             >
               {/* Soft ambient lighting layers inside the frosted glass */}
               <div
@@ -514,7 +558,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                       disabled={isLoading}
                       title="New conversation"
                       aria-label="Reset conversation"
-                      className="w-11 h-11 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-deep-navy/65 hover:text-deep-navy hover:bg-[#181818]/[0.08] transition-colors cursor-pointer disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
+                      className="w-11 h-11 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-deep-navy/65 [@media(hover:hover)]:hover:text-deep-navy [@media(hover:hover)]:hover:bg-[#181818]/[0.08] transition-colors touch-manipulation cursor-pointer disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
                     >
                       <RotateCcw className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -524,7 +568,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                     onClick={() => setIsOpen(false)}
                     title="Minimize"
                     aria-label="Minimize Moko AI"
-                    className="hidden sm:flex w-9 h-9 rounded-full items-center justify-center text-deep-navy/65 hover:text-deep-navy hover:bg-[#181818]/[0.08] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
+                    className="hidden sm:flex w-9 h-9 rounded-full items-center justify-center text-deep-navy/65 [@media(hover:hover)]:hover:text-deep-navy [@media(hover:hover)]:hover:bg-[#181818]/[0.08] transition-colors touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
                   >
                     <Minus className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -533,7 +577,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                     onClick={() => setIsOpen(false)}
                     title="Close"
                     aria-label="Close Moko AI"
-                    className="w-11 h-11 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-deep-navy/70 hover:text-deep-navy hover:bg-[#181818]/[0.08] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
+                    className="w-11 h-11 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-deep-navy/70 [@media(hover:hover)]:hover:text-deep-navy [@media(hover:hover)]:hover:bg-[#181818]/[0.08] transition-colors touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
                   >
                     <X className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -543,7 +587,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
               {/* Messages */}
               <div
                 ref={scrollContainerRef}
-                className="moko-glass-scroll relative z-10 flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4"
+                className="moko-glass-scroll relative z-10 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5 py-4 space-y-4"
               >
                 {messages.map((msg) => {
                   const isUser = msg.role === 'user';
@@ -603,7 +647,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                           type="button"
                           disabled={isLoading}
                           onClick={() => handleSendText(prompt)}
-                          className="min-h-[44px] text-left px-3 sm:px-3.5 py-2.5 rounded-2xl bg-white/60 hover:bg-white/90 border border-white/80 hover:border-amber/60 shadow-[0_4px_14px_-6px_rgba(24,24,24,0.12)] hover:-translate-y-0.5 text-deep-navy font-body text-[12.5px] sm:text-[13px] font-medium transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
+                          className="min-h-[44px] text-left px-3 sm:px-3.5 py-2.5 rounded-2xl bg-white/60 [@media(hover:hover)]:hover:bg-white/90 border border-white/80 [@media(hover:hover)]:hover:border-amber/60 shadow-[0_4px_14px_-6px_rgba(24,24,24,0.12)] [@media(hover:hover)]:hover:-translate-y-0.5 text-deep-navy font-body text-[12.5px] sm:text-[13px] font-medium transition-all duration-150 touch-manipulation cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
                         >
                           {prompt}
                         </button>
@@ -621,7 +665,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                         setIsOpen(false);
                         onOpenProjectBrief(discipline);
                       }}
-                      className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#E11D48] to-[#BE123C] text-white font-label text-xs font-semibold shadow-[0_6px_18px_-6px_rgba(225,29,72,0.52),inset_0_1px_0_rgba(255,255,255,0.35)] hover:shadow-[0_10px_22px_-4px_rgba(225,29,72,0.65)] hover:-translate-y-0.5 transition-all duration-150 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-deep-navy"
+                      className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#E11D48] to-[#BE123C] text-white font-label text-xs font-semibold shadow-[0_6px_18px_-6px_rgba(225,29,72,0.52),inset_0_1px_0_rgba(255,255,255,0.35)] [@media(hover:hover)]:hover:shadow-[0_10px_22px_-4px_rgba(225,29,72,0.65)] [@media(hover:hover)]:hover:-translate-y-0.5 transition-all duration-150 touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-deep-navy"
                     >
                       <span>Open Project Brief</span>
                       <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -666,7 +710,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                         <button
                           type="button"
                           onClick={handleRetry}
-                          className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-deep-navy text-light-on-primary hover:bg-[#E1224E] hover:text-white font-label text-xs font-medium transition-colors cursor-pointer"
+                          className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-deep-navy text-light-on-primary [@media(hover:hover)]:hover:bg-[#E1224E] [@media(hover:hover)]:hover:text-white font-label text-xs font-medium transition-colors touch-manipulation cursor-pointer"
                         >
                           <RotateCcw className="w-3 h-3" aria-hidden="true" />
                           <span>Retry</span>
@@ -679,7 +723,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                           setIsOpen(false);
                           onOpenProjectBrief(discipline);
                         }}
-                        className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E11D48] text-white hover:bg-[#111111] font-label text-xs font-medium transition-colors cursor-pointer"
+                        className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#E11D48] text-white [@media(hover:hover)]:hover:bg-[#111111] font-label text-xs font-medium transition-colors touch-manipulation cursor-pointer"
                       >
                         <span>Open Inquiry Form</span>
                         <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
@@ -718,7 +762,7 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
                     type="submit"
                     disabled={isLoading || !inputValue.trim() || Boolean(errorState?.quotaExhausted)}
                     aria-label="Send message"
-                    className="w-11 h-11 sm:w-10 sm:h-10 rounded-full shrink-0 flex items-center justify-center transition-all duration-200 cursor-pointer bg-gradient-to-br from-[#E11D48] via-[#D81B44] to-[#BE123C] text-white shadow-[0_6px_16px_-4px_rgba(225,29,72,0.52),inset_0_1px_0_rgba(255,255,255,0.35)] hover:scale-[1.04] hover:shadow-[0_8px_20px_-3px_rgba(225,29,72,0.65)] active:scale-[0.96] disabled:bg-none disabled:bg-[#111111]/12 disabled:text-[#111111]/35 disabled:shadow-none disabled:scale-100 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-deep-navy"
+                    className="w-11 h-11 sm:w-10 sm:h-10 rounded-full shrink-0 flex items-center justify-center transition-all duration-200 touch-manipulation cursor-pointer bg-gradient-to-br from-[#E11D48] via-[#D81B44] to-[#BE123C] text-white shadow-[0_6px_16px_-4px_rgba(225,29,72,0.52),inset_0_1px_0_rgba(255,255,255,0.35)] [@media(hover:hover)]:hover:scale-[1.04] [@media(hover:hover)]:hover:shadow-[0_8px_20px_-3px_rgba(225,29,72,0.65)] active:scale-[0.96] disabled:bg-none disabled:bg-[#111111]/12 disabled:text-[#111111]/35 disabled:shadow-none disabled:scale-100 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-deep-navy"
                   >
                     <ArrowUp className="w-4 h-4" strokeWidth={2.4} aria-hidden="true" />
                   </button>
@@ -742,16 +786,16 @@ export function MokoAssistant({ onOpenProjectBrief }: MokoAssistantProps) {
           onClick={() => setIsOpen((prev) => !prev)}
           aria-expanded={isOpen}
           aria-label={isOpen ? 'Minimize Moko AI' : 'Ask Moko AI — Open studio assistant'}
-          whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+          whileHover={!canHover || prefersReducedMotion ? undefined : { y: -2 }}
           whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
           transition={{ duration: 0.16, ease: GLASS_EASE }}
-          className={`pointer-events-auto group moko-glass-launcher rounded-full px-4 py-3 text-light-on-primary items-center gap-2.5 cursor-pointer transition-shadow duration-200 hover:shadow-[0_20px_42px_-10px_rgba(17,17,17,0.52),0_0_22px_-4px_rgba(225,29,72,0.32)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber ${
+          className={`pointer-events-auto group moko-glass-launcher min-h-[44px] rounded-full px-4 py-3 text-light-on-primary items-center gap-2.5 touch-manipulation cursor-pointer transition-shadow duration-200 [@media(hover:hover)]:hover:shadow-[0_20px_42px_-10px_rgba(17,17,17,0.52),0_0_22px_-4px_rgba(225,29,72,0.32)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber ${
             isOpen ? 'hidden sm:inline-flex' : 'inline-flex'
           }`}
         >
           <span
             aria-hidden="true"
-            className="w-6 h-6 rounded-full bg-[#E11D48]/18 border border-[#E11D48]/45 flex items-center justify-center text-[#E11D48] transition-transform duration-200 group-hover:scale-105"
+            className="w-6 h-6 rounded-full bg-[#E11D48]/18 border border-[#E11D48]/45 flex items-center justify-center text-[#E11D48] transition-transform duration-200 [@media(hover:hover)]:group-hover:scale-105"
           >
             {isOpen ? (
               <X className="w-3.5 h-3.5" strokeWidth={2.2} />

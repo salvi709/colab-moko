@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { gsap, ScrollTrigger } from '../lib/gsap';
+import { cn } from '../lib/utils';
 
 export function ScrollProgressRule() {
   const barRef = useRef<HTMLDivElement>(null);
@@ -87,11 +88,18 @@ export function CircularStamp({
 
   const strokeColor = tone === 'dark' ? '#FAFAF9' : '#111111';
   const accentColor = '#E11D48';
+  const hasDisplayClass = /(?:^|\s)(?:hidden|block|flex|inline-flex|grid|inline-block)(?:\s|$)/.test(
+    className
+  );
 
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none select-none inline-flex items-center justify-center relative ${className}`}
+      className={cn(
+        'pointer-events-none select-none items-center justify-center relative',
+        !hasDisplayClass && 'inline-flex',
+        className
+      )}
       style={{ width: size, height: size }}
     >
       <svg
@@ -158,11 +166,19 @@ export function FloatingStudioMarker({
   const fg = tone === 'dark' ? 'text-[#FAFAF9]/55' : 'text-[#111111]/55';
   const stroke = tone === 'dark' ? '#E11D48' : '#0F766E';
   const lineBg = tone === 'dark' ? 'bg-white/20' : 'bg-[#111111]/18';
+  const hasDisplayClass = /(?:^|\s)(?:hidden|block|flex|inline-flex|grid|inline-block)(?:\s|$)/.test(
+    className
+  );
 
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none select-none inline-flex items-center gap-2.5 ${fg} ${className}`}
+      className={cn(
+        'pointer-events-none select-none items-center gap-2.5',
+        !hasDisplayClass && 'inline-flex',
+        fg,
+        className
+      )}
     >
       {variant === 'crosshair' && (
         <svg viewBox="0 0 16 16" width="12" height="12" className="shrink-0">

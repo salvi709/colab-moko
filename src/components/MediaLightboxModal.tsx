@@ -37,7 +37,7 @@ export function MediaLightboxModal({ plate, onClose }: MediaLightboxModalProps) 
       role="dialog"
       aria-modal="true"
       aria-label={plate.caption}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-8 bg-[#111111]/75 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 md:p-8 bg-[#111111]/75 backdrop-blur-md"
       onClick={onClose}
     >
       <div
@@ -57,7 +57,7 @@ export function MediaLightboxModal({ plate, onClose }: MediaLightboxModalProps) 
             type="button"
             onClick={onClose}
             aria-label="Close archive plate"
-            className="inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-full border border-[#111111]/12 bg-white text-[#111111] hover:bg-[#111111] hover:text-[#FAFAF9] transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-full border border-[#111111]/12 bg-white text-[#111111] [@media(hover:hover)]:hover:bg-[#111111] [@media(hover:hover)]:hover:text-[#FAFAF9] transition-colors touch-manipulation cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

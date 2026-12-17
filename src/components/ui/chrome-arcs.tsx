@@ -410,7 +410,14 @@ export function ChromeArcs({
       role={children ? undefined : "img"}
       aria-label={children ? undefined : label}
       className={className ? `chrome-arcs-root ${className}` : "chrome-arcs-root"}
-      style={{ position: "relative", overflow: "hidden", background: "#000", ...style }}
+      style={{
+        position: "relative",
+        overflow: "hidden",
+        background: "#000",
+        display: "flex",
+        flexDirection: "column",
+        ...style,
+      }}
       onPointerMove={(e) => {
         if (interactive) track(e)
         onPointerMove?.(e)
@@ -436,7 +443,16 @@ export function ChromeArcs({
         />
       )}
       {children ? (
-        <div style={{ position: "relative", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div
+          style={{
+            position: "relative",
+            flex: "1 1 auto",
+            width: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
           {children}
         </div>
       ) : null}

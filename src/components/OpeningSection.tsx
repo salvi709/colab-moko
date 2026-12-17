@@ -27,70 +27,78 @@ export function OpeningSection({ onExplore }: OpeningSectionProps) {
 
     const mm = gsap.matchMedia();
 
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const ctx = gsap.context(() => {
-        const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+    mm.add(
+      {
+        desktop: '(min-width: 640px) and (prefers-reduced-motion: no-preference)',
+        mobile: '(max-width: 639px) and (prefers-reduced-motion: no-preference)',
+      },
+      (context) => {
+        const isDesktop = Boolean(context.conditions?.desktop);
+        const horizontalOffset = isDesktop ? 42 : 14;
+        const ctx = gsap.context(() => {
+          const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
 
-        tl.fromTo(
-          eyebrowRef.current,
-          { opacity: 0, y: 14 },
-          { opacity: 1, y: 0, duration: 0.65 }
-        )
-          .fromTo(
-            section.querySelectorAll('[data-open-char]'),
-            { y: 34, opacity: 0 },
-            {
-              y: 0,
-              opacity: 1,
-              duration: 0.78,
-              stagger: 0.075,
-              ease: 'power4.out',
-            },
-            '-=0.45'
-          )
-          .fromTo(
-            subtitleRef.current,
-            { opacity: 0, y: 16 },
-            { opacity: 1, y: 0, duration: 0.6 },
-            '-=0.45'
-          )
-          .fromTo(
-            ctaWrapRef.current,
+          tl.fromTo(
+            eyebrowRef.current,
             { opacity: 0, y: 14 },
-            { opacity: 1, y: 0, duration: 0.55 },
-            '-=0.4'
+            { opacity: 1, y: 0, duration: 0.65 }
           )
-          .fromTo(
-            scrollCueRef.current,
-            { opacity: 0 },
-            { opacity: 1, duration: 0.6 },
-            '-=0.35'
-          );
+            .fromTo(
+              section.querySelectorAll('[data-open-char]'),
+              { y: isDesktop ? 34 : 24, opacity: 0 },
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.78,
+                stagger: 0.075,
+                ease: 'power4.out',
+              },
+              '-=0.45'
+            )
+            .fromTo(
+              subtitleRef.current,
+              { opacity: 0, y: 16 },
+              { opacity: 1, y: 0, duration: 0.6 },
+              '-=0.45'
+            )
+            .fromTo(
+              ctaWrapRef.current,
+              { opacity: 0, y: 14 },
+              { opacity: 1, y: 0, duration: 0.55 },
+              '-=0.4'
+            )
+            .fromTo(
+              scrollCueRef.current,
+              { opacity: 0 },
+              { opacity: 1, duration: 0.6 },
+              '-=0.35'
+            );
 
-        // Scroll-scrubbed exit choreography connecting Opening -> Hero
-        const exitTl = gsap.timeline({
-          scrollTrigger: {
-            trigger: section,
-            start: 'top top',
-            end: 'bottom top',
-            scrub: 0.6,
-          },
-        });
+          // Scroll-scrubbed exit choreography connecting Opening -> Hero
+          const exitTl = gsap.timeline({
+            scrollTrigger: {
+              trigger: section,
+              start: 'top top',
+              end: 'bottom top',
+              scrub: 0.6,
+            },
+          });
 
-        exitTl
-          .to(arcsWrapRef.current, { scale: 1.07, opacity: 0.55, ease: 'none' }, 0)
-          .to(wordLeftRef.current, { x: -42, y: -30, opacity: 0.25, ease: 'none' }, 0)
-          .to(wordRightRef.current, { x: 42, y: -30, opacity: 0.25, ease: 'none' }, 0)
-          .to(
-            [eyebrowRef.current, subtitleRef.current, ctaWrapRef.current],
-            { y: -44, opacity: 0, ease: 'none' },
-            0
-          )
-          .to(scrollCueRef.current, { y: 18, opacity: 0, ease: 'none' }, 0);
-      }, section);
+          exitTl
+            .to(arcsWrapRef.current, { scale: 1.07, opacity: 0.55, ease: 'none' }, 0)
+            .to(wordLeftRef.current, { x: -horizontalOffset, y: -28, opacity: 0.25, ease: 'none' }, 0)
+            .to(wordRightRef.current, { x: horizontalOffset, y: -28, opacity: 0.25, ease: 'none' }, 0)
+            .to(
+              [eyebrowRef.current, subtitleRef.current, ctaWrapRef.current],
+              { y: -44, opacity: 0, ease: 'none' },
+              0
+            )
+            .to(scrollCueRef.current, { y: 18, opacity: 0, ease: 'none' }, 0);
+        }, section);
 
-      return () => ctx.revert();
-    });
+        return () => ctx.revert();
+      }
+    );
 
     return () => mm.revert();
   }, []);
@@ -114,11 +122,11 @@ export function OpeningSection({ onExplore }: OpeningSectionProps) {
       id="opening"
       data-surface-tone="dark"
       aria-label="Moko Studio Introduction"
-      className="relative w-full min-h-[100svh] h-auto md:h-[100svh] overflow-hidden bg-[#000000] text-[#FAFAF9]"
+      className="relative w-full min-h-[100svh] flex flex-col overflow-hidden bg-[#000000] text-[#FAFAF9]"
     >
-      <div ref={arcsWrapRef} className="w-full min-h-[100svh] h-full will-change-transform">
+      <div ref={arcsWrapRef} className="w-full flex-1 flex flex-col min-h-[100svh] will-change-transform">
         <ChromeArcs
-          className="h-full min-h-[100svh] w-full"
+          className="flex-1 min-h-[100svh] w-full"
           speed={1}
           rings={1}
           intensity={1}
@@ -138,43 +146,45 @@ export function OpeningSection({ onExplore }: OpeningSectionProps) {
           {/* Smooth bottom dissolve so ChromeArcs light streaks melt seamlessly into the black Hero section below */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-44 sm:h-56 z-[3]"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-48 sm:h-60 z-[3]"
             style={{
               backgroundImage:
-                'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.16) 24%, rgba(0, 0, 0, 0.48) 52%, rgba(0, 0, 0, 0.82) 78%, #000000 100%)',
+                'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.18) 28%, rgba(0, 0, 0, 0.52) 58%, rgba(0, 0, 0, 0.86) 82%, #000000 100%)',
             }}
           />
 
-          {/* Art-directed corner markers */}
-          <FloatingStudioMarker
-            label="Design · Direction"
-            coordinate="35.6762° N"
-            tone="dark"
-            variant="crosshair"
-            className="hidden lg:inline-flex absolute bottom-8 left-10 z-10"
-          />
-          <FloatingStudioMarker
-            label="Motion · Systems"
-            coordinate="00 / 2026"
-            tone="dark"
-            variant="circle"
-            className="hidden lg:inline-flex absolute bottom-8 right-10 z-10"
-          />
+          {/* Art-directed corner markers (desktop & wide tablet) */}
+          <div className="hidden lg:block">
+            <FloatingStudioMarker
+              label="Design · Direction"
+              coordinate="35.6762° N"
+              tone="dark"
+              variant="crosshair"
+              className="inline-flex absolute bottom-8 left-10 z-10"
+            />
+            <FloatingStudioMarker
+              label="Motion · Systems"
+              coordinate="00 / 2026"
+              tone="dark"
+              variant="circle"
+              className="inline-flex absolute bottom-8 right-10 z-10"
+            />
+          </div>
 
           <div
             ref={contentRef}
-            className="relative z-10 w-full max-w-[1440px] mx-auto px-4 sm:px-unit-lg lg:px-unit-2xl pt-20 pb-16 sm:pt-20 sm:pb-14 text-center flex flex-col items-center justify-center"
+            className="relative z-10 w-full max-w-[1440px] mx-auto px-4 sm:px-unit-lg lg:px-unit-2xl pt-28 sm:pt-32 lg:pt-20 pb-24 sm:pb-24 lg:pb-16 text-center flex flex-col items-center justify-center"
           >
             <div className="max-w-4xl mx-auto flex flex-col items-center">
               <div
                 ref={eyebrowRef}
                 className="inline-flex items-center gap-2 sm:gap-3 mb-5 sm:mb-6 max-w-full"
               >
-                <span className="w-4 sm:w-6 h-px bg-[#2DD4BF] shrink-0" aria-hidden="true" />
-                <span className="font-mono text-[10px] sm:text-mono-sm text-[#E5E5E2] uppercase tracking-[0.16em] sm:tracking-[0.2em]">
+                <span className="w-3 min-[375px]:w-4 sm:w-6 h-px bg-[#2DD4BF] shrink-0" aria-hidden="true" />
+                <span className="font-mono text-[9.5px] min-[375px]:text-[10px] sm:text-mono-sm text-[#E5E5E2] uppercase tracking-[0.12em] min-[375px]:tracking-[0.16em] sm:tracking-[0.2em]">
                   Independent Creative Collaboration
                 </span>
-                <span className="w-4 sm:w-6 h-px bg-[#E11D48] shrink-0" aria-hidden="true" />
+                <span className="w-3 min-[375px]:w-4 sm:w-6 h-px bg-[#E11D48] shrink-0" aria-hidden="true" />
               </div>
 
               <h1 className="mb-6 sm:mb-7 flex flex-col items-center">
@@ -268,15 +278,31 @@ export function OpeningSection({ onExplore }: OpeningSectionProps) {
                   <button
                     type="button"
                     onClick={handleAction}
-                    className="group inline-flex items-center gap-3 px-6 sm:px-7 min-h-[48px] py-3 sm:py-3.5 rounded-full bg-[#FAFAF9] text-[#111111] font-label text-label-lg whitespace-nowrap shrink-0 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.65)] transition-all duration-200 hover:bg-[#E11D48] hover:text-white hover:-translate-y-0.5 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAFAF9]"
+                    className="group inline-flex items-center gap-3 px-6 sm:px-7 min-h-[48px] py-3 sm:py-3.5 rounded-full bg-[#FAFAF9] text-[#111111] font-label text-label-lg whitespace-nowrap shrink-0 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.65)] transition-all duration-200 [@media(hover:hover)]:hover:bg-[#E11D48] [@media(hover:hover)]:hover:text-white [@media(hover:hover)]:hover:-translate-y-0.5 touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAFAF9]"
                   >
                     <span>Discover our craft</span>
                     <ArrowRight
-                      className="w-4 h-4 text-[#E11D48] transition-all duration-200 group-hover:translate-x-1 group-hover:text-white"
+                      className="w-4 h-4 text-[#E11D48] transition-all duration-200 [@media(hover:hover)]:group-hover:translate-x-1 [@media(hover:hover)]:group-hover:text-white"
                       aria-hidden="true"
                     />
                   </button>
                 </Magnetic>
+              </div>
+
+              {/* Separated studio markers for mobile & tablet (<1024px) */}
+              <div className="lg:hidden mt-7 sm:mt-8 w-full max-w-lg flex flex-col min-[460px]:flex-row items-center justify-center min-[460px]:justify-between gap-2.5 min-[460px]:gap-6">
+                <FloatingStudioMarker
+                  label="Design · Direction"
+                  coordinate="35.6762° N"
+                  tone="dark"
+                  variant="crosshair"
+                />
+                <FloatingStudioMarker
+                  label="Motion · Systems"
+                  coordinate="00 / 2026"
+                  tone="dark"
+                  variant="circle"
+                />
               </div>
             </div>
           </div>
@@ -285,7 +311,7 @@ export function OpeningSection({ onExplore }: OpeningSectionProps) {
           <div
             ref={scrollCueRef}
             aria-hidden="true"
-            className="pointer-events-none hidden [@media(min-height:560px)]:flex absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex-col items-center gap-2"
+            className="pointer-events-none hidden [@media(min-height:680px)]:flex sm:[@media(min-height:600px)]:flex absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex-col items-center gap-2"
           >
             <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#E5E5E2]/70">
               Scroll

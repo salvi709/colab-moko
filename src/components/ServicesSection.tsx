@@ -30,45 +30,53 @@ export function ServicesSection({ focusedServiceId }: ServicesSectionProps) {
 
     const mm = gsap.matchMedia();
 
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const ctx = gsap.context(() => {
-        const rows = section.querySelectorAll<HTMLElement>('[data-service-row]');
-        gsap.fromTo(
-          rows,
-          { x: 32, opacity: 0 },
-          {
-            x: 0,
-            opacity: 1,
-            duration: 0.65,
-            stagger: 0.08,
-            ease: 'power3.out',
-            scrollTrigger: {
-              trigger: rows[0],
-              start: 'top 86%',
-              once: true,
-            },
-          }
-        );
+    mm.add(
+      {
+        desktop: '(min-width: 768px) and (prefers-reduced-motion: no-preference)',
+        mobile: '(max-width: 767px) and (prefers-reduced-motion: no-preference)',
+      },
+      (context) => {
+        const isDesktop = Boolean(context.conditions?.desktop);
+        const ctx = gsap.context(() => {
+          const rows = section.querySelectorAll<HTMLElement>('[data-service-row]');
+          gsap.fromTo(
+            rows,
+            isDesktop ? { x: 32, opacity: 0 } : { y: 16, opacity: 0 },
+            {
+              x: 0,
+              y: 0,
+              opacity: 1,
+              duration: 0.6,
+              stagger: 0.08,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: rows[0],
+                start: 'top 86%',
+                once: true,
+              },
+            }
+          );
 
-        gsap.fromTo(
-          leftCardRef.current,
-          { y: 24, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.75,
-            ease: 'power3.out',
-            scrollTrigger: {
-              trigger: leftCardRef.current,
-              start: 'top 86%',
-              once: true,
-            },
-          }
-        );
-      }, section);
+          gsap.fromTo(
+            leftCardRef.current,
+            { y: isDesktop ? 24 : 16, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.7,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: leftCardRef.current,
+                start: 'top 86%',
+                once: true,
+              },
+            }
+          );
+        }, section);
 
-      return () => ctx.revert();
-    });
+        return () => ctx.revert();
+      }
+    );
 
     return () => mm.revert();
   }, []);
@@ -147,14 +155,14 @@ export function ServicesSection({ focusedServiceId }: ServicesSectionProps) {
                   className={`rounded-[20px] border transition-all duration-200 px-4 sm:px-7 py-4 sm:py-6 ${
                     isFocused || isOpen
                       ? 'bg-white border-[#111111]/[0.09] editorial-shadow-soft'
-                      : 'bg-transparent border-transparent border-b-[#111111]/[0.07] hover:bg-white/65'
+                      : 'bg-transparent border-transparent border-b-[#111111]/[0.07] [@media(hover:hover)]:hover:bg-white/65'
                   }`}
                 >
                   <button
                     type="button"
                     onClick={() => handleToggle(service.id)}
                     aria-expanded={isOpen}
-                    className="group w-full min-h-[44px] flex items-center justify-between gap-3 sm:gap-unit-md text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#111111] rounded-xl"
+                    className="group w-full min-h-[44px] flex items-center justify-between gap-3 sm:gap-unit-md text-left touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#111111] rounded-xl"
                   >
                     <div className="flex items-center gap-3.5 sm:gap-7 min-w-0">
                       <span
@@ -164,7 +172,7 @@ export function ServicesSection({ focusedServiceId }: ServicesSectionProps) {
                       >
                         {service.number}
                       </span>
-                      <span className="font-headline text-headline-sm sm:text-headline-md text-[#111111] transition-transform duration-200 group-hover:translate-x-1">
+                      <span className="font-headline text-headline-sm sm:text-headline-md text-[#111111] transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-1">
                         {service.title}
                       </span>
                     </div>
@@ -173,10 +181,10 @@ export function ServicesSection({ focusedServiceId }: ServicesSectionProps) {
                         {service.keywords}
                       </span>
                       <span
-                        className={`w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors duration-200 ${
+                        className={`w-11 h-11 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors duration-200 ${
                           isOpen
                             ? 'bg-[#E11D48] text-white'
-                            : 'bg-[#F4F4F1] text-[#111111] group-hover:bg-[#111111] group-hover:text-white'
+                            : 'bg-[#F4F4F1] text-[#111111] [@media(hover:hover)]:group-hover:bg-[#111111] [@media(hover:hover)]:group-hover:text-white'
                         }`}
                       >
                         <Plus

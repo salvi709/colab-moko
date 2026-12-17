@@ -270,7 +270,7 @@ export function FoundersSection() {
 
     const mm = gsap.matchMedia();
 
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
+    mm.add('(min-width: 768px) and (prefers-reduced-motion: no-preference)', () => {
       const ctx = gsap.context(() => {
         const tl = gsap.timeline({
           scrollTrigger: {
@@ -296,6 +296,38 @@ export function FoundersSection() {
             { x: 36, y: 20, opacity: 0 },
             { x: 0, y: 0, opacity: 1, duration: 0.85, ease: 'power3.out' },
             '-=0.58'
+          );
+      }, section);
+
+      return () => ctx.revert();
+    });
+
+    mm.add('(max-width: 767px) and (prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: section,
+            start: 'top 82%',
+            once: true,
+          },
+        });
+
+        tl.fromTo(
+          f1WrapRef.current,
+          { y: 20, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.65, ease: 'power3.out' }
+        )
+          .fromTo(
+            xStageRef.current,
+            { opacity: 0 },
+            { opacity: 1, duration: 0.6, ease: 'power2.out' },
+            '-=0.45'
+          )
+          .fromTo(
+            f2WrapRef.current,
+            { y: 20, opacity: 0 },
+            { y: 0, opacity: 1, duration: 0.65, ease: 'power3.out' },
+            '-=0.45'
           );
       }, section);
 
@@ -531,7 +563,7 @@ export function FoundersSection() {
         aria-label="Moko Studio Founders"
         className="relative overflow-hidden bg-[#FAFAF9] text-[#111111] border-t border-[#111111]/[0.08]"
       >
-        <div className="relative max-w-[1440px] mx-auto px-unit-lg lg:px-unit-2xl py-20 md:py-28 lg:py-32 min-h-[66svh] md:min-h-[78svh] flex flex-col justify-between gap-8 md:gap-10">
+        <div className="relative max-w-[1440px] mx-auto px-4 sm:px-unit-lg lg:px-unit-2xl py-16 sm:py-20 md:py-28 lg:py-32 min-h-[58svh] sm:min-h-[66svh] md:min-h-[78svh] flex flex-col justify-between gap-8 md:gap-10">
           {/* Top editorial index bar */}
           <div className="relative z-20 flex items-center justify-between gap-4">
             <span className="font-mono text-mono-sm text-[#0F766E] uppercase">
@@ -556,13 +588,13 @@ export function FoundersSection() {
                   onClick={() => openFounderProfile('one')}
                   data-studio-cursor="Open profile"
                   aria-label="Open Founder 01 profile"
-                  className="group relative flex flex-col items-start text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-[#E11D48]"
+                  className="group relative min-h-[44px] py-1 flex flex-col items-start text-left cursor-pointer touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-[#E11D48]"
                 >
-                  <span className="font-mono text-mono-sm text-[#737373] uppercase tracking-[0.14em] mb-1.5 transition-colors duration-300 group-hover:text-[#E11D48]">
+                  <span className="font-mono text-mono-sm text-[#737373] uppercase tracking-[0.14em] mb-1.5 transition-colors duration-300 [@media(hover:hover)]:group-hover:text-[#E11D48]">
                     Open profile · 01
                   </span>
 
-                  <span className="inline-flex items-baseline gap-3 sm:gap-5 font-display text-[clamp(2.35rem,9.2vw,6.25rem)] font-bold leading-[0.9] tracking-[-0.04em] text-[#111111] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-2">
+                  <span className="inline-flex items-baseline gap-2.5 sm:gap-5 font-display text-[clamp(2rem,8.4vw,6.25rem)] sm:text-[clamp(2.35rem,9.2vw,6.25rem)] font-bold leading-[0.9] tracking-[-0.04em] text-[#111111] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:group-hover:translate-x-2">
                     <span>FOUNDER</span>
                     <span
                       style={{ fontFamily: 'var(--font-editorial-serif)' }}
@@ -571,7 +603,7 @@ export function FoundersSection() {
                       01
                     </span>
                     <ArrowUpRight
-                      className="w-[0.42em] h-[0.42em] self-center text-[#111111]/40 transition-all duration-300 group-hover:text-[#E11D48] group-hover:translate-x-1.5 group-hover:-translate-y-1.5"
+                      className="w-[0.42em] h-[0.42em] self-center text-[#111111]/40 transition-all duration-300 [@media(hover:hover)]:group-hover:text-[#E11D48] [@media(hover:hover)]:group-hover:translate-x-1.5 [@media(hover:hover)]:group-hover:-translate-y-1.5"
                       aria-hidden="true"
                     />
                   </span>
@@ -579,7 +611,7 @@ export function FoundersSection() {
                   {/* Animated editorial underline */}
                   <span
                     aria-hidden="true"
-                    className="mt-2.5 block h-[2px] w-full bg-[#E11D48] origin-left scale-x-0 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-x-100"
+                    className="mt-2.5 block h-[2px] w-full bg-[#E11D48] origin-left scale-x-0 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:group-hover:scale-x-100"
                   />
                 </button>
               </Magnetic>
@@ -635,15 +667,15 @@ export function FoundersSection() {
                   onClick={() => openFounderProfile('two')}
                   data-studio-cursor="Open profile"
                   aria-label="Open Founder 02 profile"
-                  className="group relative flex flex-col items-end text-right cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-[#0F766E]"
+                  className="group relative min-h-[44px] py-1 flex flex-col items-end text-right cursor-pointer touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-[#0F766E]"
                 >
-                  <span className="font-mono text-mono-sm text-[#737373] uppercase tracking-[0.14em] mb-1.5 transition-colors duration-300 group-hover:text-[#0F766E]">
+                  <span className="font-mono text-mono-sm text-[#737373] uppercase tracking-[0.14em] mb-1.5 transition-colors duration-300 [@media(hover:hover)]:group-hover:text-[#0F766E]">
                     02 · Open profile
                   </span>
 
-                  <span className="inline-flex items-baseline gap-3 sm:gap-5 font-display text-[clamp(2.35rem,9.2vw,6.25rem)] font-bold leading-[0.9] tracking-[-0.04em] text-[#111111] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-x-2">
+                  <span className="inline-flex items-baseline gap-2.5 sm:gap-5 font-display text-[clamp(2rem,8.4vw,6.25rem)] sm:text-[clamp(2.35rem,9.2vw,6.25rem)] font-bold leading-[0.9] tracking-[-0.04em] text-[#111111] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:group-hover:-translate-x-2">
                     <ArrowUpRight
-                      className="w-[0.42em] h-[0.42em] self-center text-[#111111]/40 transition-all duration-300 group-hover:text-[#0F766E] group-hover:translate-x-1.5 group-hover:-translate-y-1.5"
+                      className="w-[0.42em] h-[0.42em] self-center text-[#111111]/40 transition-all duration-300 [@media(hover:hover)]:group-hover:text-[#0F766E] [@media(hover:hover)]:group-hover:translate-x-1.5 [@media(hover:hover)]:group-hover:-translate-y-1.5"
                       aria-hidden="true"
                     />
                     <span>FOUNDER</span>
@@ -658,7 +690,7 @@ export function FoundersSection() {
                   {/* Animated editorial underline */}
                   <span
                     aria-hidden="true"
-                    className="mt-2.5 block h-[2px] w-full bg-[#0F766E] origin-right scale-x-0 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-x-100"
+                    className="mt-2.5 block h-[2px] w-full bg-[#0F766E] origin-right scale-x-0 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:group-hover:scale-x-100"
                   />
                 </button>
               </Magnetic>
@@ -691,16 +723,16 @@ export function FoundersSection() {
           onClick={handleModalAnchorClick}
         >
           {/* Sticky top bar to close or switch cleanly above Elias InkCursor (z-[60]) */}
-          <div className="sticky top-0 z-[70] flex items-center justify-between gap-4 px-4 sm:px-8 py-3 bg-[#FAFAF9]/92 backdrop-blur-xl border-b border-[#111111]/[0.08]">
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-mono-sm uppercase tracking-wider text-[#111111]">
+          <div className="sticky top-0 z-[70] flex items-center justify-between gap-2 sm:gap-4 px-3.5 sm:px-8 py-2.5 sm:py-3 bg-[#FAFAF9]/92 backdrop-blur-xl border-b border-[#111111]/[0.08]">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              <span className="font-mono text-[10.5px] sm:text-mono-sm uppercase tracking-wider text-[#111111] shrink-0">
                 {activeFounder === 'one' ? 'Founder 01' : 'Founder 02'}
               </span>
-              <span aria-hidden="true" className="text-[#737373]">
+              <span aria-hidden="true" className="text-[#737373] shrink-0">
                 /
               </span>
               <span
-                className={`font-mono text-mono-sm uppercase ${
+                className={`font-mono text-[10.5px] sm:text-mono-sm uppercase truncate ${
                   activeFounder === 'one' ? 'text-[#E11D48]' : 'text-[#0F766E]'
                 }`}
               >
@@ -708,15 +740,19 @@ export function FoundersSection() {
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() =>
                   setActiveFounder(activeFounder === 'one' ? 'two' : 'one')
                 }
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#111111]/12 bg-white px-4 py-2 font-mono text-[11px] uppercase tracking-wider text-[#111111] hover:bg-[#EFEFED] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111]"
+                aria-label={`View ${activeFounder === 'one' ? 'Founder 02' : 'Founder 01'} profile`}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-full border border-[#111111]/12 bg-white px-3 sm:px-4 py-2 font-mono text-[11px] uppercase tracking-wider text-[#111111] [@media(hover:hover)]:hover:bg-[#EFEFED] transition-colors touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111]"
               >
-                <span>
+                <span className="sm:hidden">
+                  {activeFounder === 'one' ? '02 →' : '← 01'}
+                </span>
+                <span className="hidden sm:inline">
                   View {activeFounder === 'one' ? 'Founder 02' : 'Founder 01'}
                 </span>
               </button>
@@ -725,7 +761,7 @@ export function FoundersSection() {
                 type="button"
                 onClick={closeFounderProfile}
                 aria-label="Close founder profile"
-                className="inline-flex items-center gap-2 rounded-full bg-[#111111] text-[#FAFAF9] px-4 py-2 font-mono text-[11px] uppercase tracking-wider hover:bg-[#E11D48] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111]"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[44px] rounded-full bg-[#111111] text-[#FAFAF9] px-3.5 sm:px-4 py-2 font-mono text-[11px] uppercase tracking-wider [@media(hover:hover)]:hover:bg-[#E11D48] transition-colors touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111]"
               >
                 <span>Close</span>
                 <X className="w-3.5 h-3.5" aria-hidden="true" />

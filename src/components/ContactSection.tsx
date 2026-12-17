@@ -312,10 +312,10 @@ function InquiryTypeSelect({ values, disabled = false, onChange }: InquiryTypeSe
         disabled={disabled}
         onClick={() => setIsOpen((prev) => !prev)}
         onKeyDown={handleTriggerKeyDown}
-        className={`w-full min-h-[48px] rounded-2xl px-4 py-3 text-left flex items-center justify-between gap-3 border font-body text-[16px] sm:text-body-md transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+        className={`w-full min-h-[48px] rounded-2xl px-4 py-3 text-left flex items-center justify-between gap-3 border font-body text-[16px] sm:text-body-md transition-all cursor-pointer touch-manipulation disabled:opacity-60 disabled:cursor-not-allowed ${
           isOpen
             ? 'bg-white border-[#E11D48] ring-4 ring-[#E11D48]/12 text-[#111111]'
-            : 'bg-[#FAFAF9] border-[#111111]/12 hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12'
+            : 'bg-[#FAFAF9] border-[#111111]/12 [@media(hover:hover)]:hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12'
         }`}
       >
         <span className={`truncate ${values.length > 0 ? 'text-[#111111]' : 'text-[#737373]/80'}`}>
@@ -349,12 +349,12 @@ function InquiryTypeSelect({ values, disabled = false, onChange }: InquiryTypeSe
                 aria-selected={isSelected}
                 onMouseEnter={() => setHighlightedIndex(index)}
                 onClick={() => toggleSelection(option.value)}
-                className={`w-full min-h-[44px] text-left px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 transition-all duration-150 cursor-pointer ${
+                className={`w-full min-h-[44px] text-left px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 transition-all duration-150 touch-manipulation cursor-pointer ${
                   isSelected
                     ? 'bg-[#111111] text-[#FAFAF9] shadow-xs'
                     : isHighlighted
                       ? 'bg-[#FFF1F2] text-[#111111]'
-                      : 'text-[#111111] hover:bg-[#FAFAF9]'
+                      : 'text-[#111111] [@media(hover:hover)]:hover:bg-[#FAFAF9]'
                 }`}
               >
                 <div className="min-w-0 flex flex-col">
@@ -392,7 +392,7 @@ function InquiryTypeSelect({ values, disabled = false, onChange }: InquiryTypeSe
                 setIsOpen(false);
                 triggerRef.current?.focus();
               }}
-              className="px-3 py-1 rounded-full bg-[#111111] text-[#FAFAF9] hover:bg-[#E11D48] font-label text-[11px] uppercase tracking-wider transition-colors cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-full bg-[#111111] text-[#FAFAF9] [@media(hover:hover)]:hover:bg-[#E11D48] font-label text-[11px] uppercase tracking-wider transition-colors touch-manipulation cursor-pointer"
             >
               Done
             </button>
@@ -505,7 +505,7 @@ export function ContactSection({
 
     const mm = gsap.matchMedia();
 
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
+    mm.add('(min-width: 768px) and (prefers-reduced-motion: no-preference)', () => {
       const ctx = gsap.context(() => {
         gsap.fromTo(
           leftColRef.current,
@@ -535,6 +535,44 @@ export function ContactSection({
             scrollTrigger: {
               trigger: formCardRef.current,
               start: 'top 84%',
+              once: true,
+            },
+          }
+        );
+      }, section);
+
+      return () => ctx.revert();
+    });
+
+    mm.add('(max-width: 767px) and (prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        gsap.fromTo(
+          leftColRef.current,
+          { y: 20, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.65,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: section,
+              start: 'top 84%',
+              once: true,
+            },
+          }
+        );
+
+        gsap.fromTo(
+          formCardRef.current,
+          { y: 24, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.68,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: formCardRef.current,
+              start: 'top 86%',
               once: true,
             },
           }
@@ -1066,7 +1104,7 @@ export function ContactSection({
       ref={sectionRef}
       id="contact"
       data-surface-tone="dark"
-      className="relative overflow-hidden bg-[#111111] text-[#FAFAF9] py-16 sm:py-24 lg:py-section-gap-lg"
+      className="relative overflow-x-clip bg-[#111111] text-[#FAFAF9] py-16 sm:py-24 lg:py-section-gap-lg"
     >
       {/* Ambient studio lighting */}
       <div
@@ -1134,18 +1172,18 @@ export function ContactSection({
               {contactConfig.email && (
                 <a
                   href={`mailto:${contactConfig.email}`}
-                  className="group min-h-[44px] rounded-2xl bg-white/[0.04] hover:bg-white/[0.075] border border-white/10 hover:border-[#E11D48]/40 px-4 py-3.5 sm:px-5 sm:py-4 transition-all duration-200 flex items-center justify-between gap-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E11D48]"
+                  className="group min-h-[44px] rounded-2xl bg-white/[0.04] [@media(hover:hover)]:hover:bg-white/[0.075] border border-white/10 [@media(hover:hover)]:hover:border-[#E11D48]/40 px-4 py-3.5 sm:px-5 sm:py-4 transition-all duration-200 flex items-center justify-between gap-3 touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E11D48]"
                 >
                   <div className="flex flex-col gap-1 min-w-0">
                     <span className="font-mono text-mono-sm text-[#E11D48] uppercase">
                       DIRECT ENQUIRY
                     </span>
-                    <span className="font-headline text-sm sm:text-title-md text-[#FAFAF9] break-words group-hover:text-white">
+                    <span className="font-headline text-sm sm:text-title-md text-[#FAFAF9] break-words [@media(hover:hover)]:group-hover:text-white">
                       {contactConfig.email}
                     </span>
                   </div>
                   <Mail
-                    className="w-4 h-4 shrink-0 text-[#E11D48]/80 transition-transform duration-200 group-hover:translate-x-0.5"
+                    className="w-4 h-4 shrink-0 text-[#E11D48]/80 transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5"
                     aria-hidden="true"
                   />
                 </a>
@@ -1156,7 +1194,9 @@ export function ContactSection({
                 {contactConfig.founders.map((founder, idx) => {
                   const accentText = idx === 0 ? 'text-[#E11D48]' : 'text-[#5EEAD4]';
                   const accentHoverBorder =
-                    idx === 0 ? 'hover:border-[#E11D48]/45' : 'hover:border-[#5EEAD4]/45';
+                    idx === 0
+                      ? '[@media(hover:hover)]:hover:border-[#E11D48]/45'
+                      : '[@media(hover:hover)]:hover:border-[#5EEAD4]/45';
                   const accentFocus =
                     idx === 0
                       ? 'focus-visible:outline-[#E11D48]'
@@ -1183,7 +1223,7 @@ export function ContactSection({
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label={`${founder.whatsappLabel} — ${founder.name}${founder.displayNumber ? ` (${founder.displayNumber})` : ''}`}
-                            className={`min-h-[44px] w-full rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 ${accentHoverBorder} px-3.5 py-2.5 flex items-center justify-between gap-2 text-[#FAFAF9] font-body text-xs sm:text-[13px] font-medium transition-colors duration-200 focus-visible:outline focus-visible:outline-2 ${accentFocus}`}
+                            className={`min-h-[44px] w-full rounded-xl bg-white/[0.05] [@media(hover:hover)]:hover:bg-white/[0.11] border border-white/10 ${accentHoverBorder} px-3.5 py-2.5 flex flex-wrap min-[360px]:flex-nowrap items-center justify-between gap-x-2 gap-y-1 text-[#FAFAF9] font-body text-xs sm:text-[13px] font-medium transition-colors duration-200 touch-manipulation focus-visible:outline focus-visible:outline-2 ${accentFocus}`}
                           >
                             <span className="inline-flex items-center gap-2.5 min-w-0">
                               <WhatsAppIcon className={`w-4 h-4 shrink-0 ${accentText}`} />
@@ -1216,7 +1256,7 @@ export function ContactSection({
                           <a
                             href={founder.telUrl}
                             aria-label={`${founder.callLabel} — ${founder.name}${founder.displayNumber ? ` (${founder.displayNumber})` : ''}`}
-                            className={`min-h-[44px] w-full rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 ${accentHoverBorder} px-3.5 py-2.5 flex items-center justify-between gap-2 text-[#FAFAF9] font-body text-xs sm:text-[13px] font-medium transition-colors duration-200 focus-visible:outline focus-visible:outline-2 ${accentFocus}`}
+                            className={`min-h-[44px] w-full rounded-xl bg-white/[0.05] [@media(hover:hover)]:hover:bg-white/[0.11] border border-white/10 ${accentHoverBorder} px-3.5 py-2.5 flex flex-wrap min-[360px]:flex-nowrap items-center justify-between gap-x-2 gap-y-1 text-[#FAFAF9] font-body text-xs sm:text-[13px] font-medium transition-colors duration-200 touch-manipulation focus-visible:outline focus-visible:outline-2 ${accentFocus}`}
                           >
                             <span className="inline-flex items-center gap-2.5 min-w-0">
                               <Phone className={`w-4 h-4 shrink-0 ${accentText}`} aria-hidden="true" />
@@ -1259,7 +1299,7 @@ export function ContactSection({
           >
             {submittedRecord ? (
               <div className="flex flex-col gap-unit-md py-unit-sm">
-                <div className="flex items-center justify-between border-b border-[#111111]/[0.08] pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#111111]/[0.08] pb-4">
                   <span className="font-mono text-mono-sm text-[#0F766E] uppercase">
                     INQUIRY RECEIVED
                   </span>
@@ -1279,7 +1319,7 @@ export function ContactSection({
                     {submittedRecord.category}
                   </span>{' '}
                   brief has been saved and delivered directly to our studio inbox. Both co-founders review every inquiry and will reply to{' '}
-                  <span className="text-[#111111] font-medium">{submittedRecord.email}</span>
+                  <span className="text-[#111111] font-medium break-words">{submittedRecord.email}</span>
                   {submittedRecord.phone ? (
                     <>
                       {' '}or <span className="text-[#111111] font-medium tabular-nums">{submittedRecord.phone}</span>
@@ -1312,7 +1352,7 @@ export function ContactSection({
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="inline-flex items-center gap-2 px-6 py-3 bg-[#111111] text-[#FAFAF9] rounded-full font-label text-label-lg uppercase tracking-wider hover:bg-[#E11D48] hover:text-white transition-all duration-200 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 min-h-[48px] w-full sm:w-auto px-6 py-3 bg-[#111111] text-[#FAFAF9] rounded-full font-label text-label-lg uppercase tracking-wider [@media(hover:hover)]:hover:bg-[#E11D48] [@media(hover:hover)]:hover:text-white transition-all duration-200 touch-manipulation cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                     Send another inquiry
@@ -1322,7 +1362,7 @@ export function ContactSection({
             ) : (
               <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#111111]/[0.08] pb-4">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <span className="font-mono text-mono-sm text-[#0F766E] uppercase">
                       PROJECT BRIEF
                     </span>
@@ -1355,8 +1395,8 @@ export function ContactSection({
                     role="alert"
                     className="rounded-2xl p-4 bg-[#FFF1F2] text-[#9F1239] border border-[#E11D48]/25 font-body text-body-md flex flex-col gap-3"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-2.5">
+                    <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
+                      <div className="flex items-start gap-2.5 min-w-0">
                         <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#E11D48]" aria-hidden="true" />
                         <span>{error}</span>
                       </div>
@@ -1365,14 +1405,14 @@ export function ContactSection({
                           type="button"
                           onClick={() => void runUnifiedSubmit()}
                           disabled={isBusy}
-                          className="shrink-0 min-h-[40px] rounded-full bg-[#E11D48] px-3.5 py-1.5 text-xs font-label text-white hover:bg-[#111111] transition-colors cursor-pointer"
+                          className="shrink-0 min-h-[44px] rounded-full bg-[#E11D48] px-4 py-2 text-xs font-label text-white [@media(hover:hover)]:hover:bg-[#111111] transition-colors touch-manipulation cursor-pointer"
                         >
                           Retry
                         </button>
                       )}
                     </div>
                     {deliveryStatus && (
-                      <div className="flex flex-wrap items-center gap-3 pl-6 font-mono text-[10.5px] uppercase tracking-[0.08em]">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-0 sm:pl-6 font-mono text-[10.5px] uppercase tracking-[0.08em]">
                         <span className={deliveryStatus.sheets === 'succeeded' ? 'text-[#0F766E]' : 'text-[#9F1239]'}>
                           Sheet Log: {deliveryStatus.sheets === 'succeeded' ? 'Saved' : 'Pending'}
                         </span>
@@ -1404,7 +1444,7 @@ export function ContactSection({
                       autoComplete="name"
                       required
                       aria-required="true"
-                      className="w-full min-h-[48px] rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
+                      className="w-full min-h-[48px] rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all [@media(hover:hover)]:hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
                     />
                   </label>
 
@@ -1426,7 +1466,7 @@ export function ContactSection({
                       autoComplete="email"
                       required
                       aria-required="true"
-                      className="w-full min-h-[48px] rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
+                      className="w-full min-h-[48px] rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all [@media(hover:hover)]:hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
                     />
                   </label>
                 </div>
@@ -1447,7 +1487,7 @@ export function ContactSection({
                       }}
                       placeholder="e.g. +91 98765 43210"
                       autoComplete="tel"
-                      className="w-full min-h-[48px] rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
+                      className="w-full min-h-[48px] rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all [@media(hover:hover)]:hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
                     />
                   </label>
 
@@ -1474,7 +1514,7 @@ export function ContactSection({
                         if (error) setError('');
                       }}
                       placeholder="Approximate range"
-                      className="w-full min-h-[48px] rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
+                      className="w-full min-h-[48px] rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all [@media(hover:hover)]:hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
                     />
                   </label>
 
@@ -1493,7 +1533,7 @@ export function ContactSection({
                         if (error) setError('');
                       }}
                       placeholder="e.g. 4–6 weeks, Next month"
-                      className="w-full min-h-[48px] rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
+                      className="w-full min-h-[48px] rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all [@media(hover:hover)]:hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 disabled:opacity-60"
                     />
                   </label>
                 </div>
@@ -1517,7 +1557,7 @@ export function ContactSection({
                     placeholder="Share what you are building, your goals, and any key deliverables. A brief outline is completely fine."
                     required
                     aria-required="true"
-                    className="w-full rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 resize-y disabled:opacity-60"
+                    className="w-full rounded-2xl px-4 py-3 bg-[#FAFAF9] border border-[#111111]/12 text-[#111111] placeholder:text-[#737373]/70 font-body text-[16px] sm:text-body-md transition-all [@media(hover:hover)]:hover:border-[#111111]/25 focus:bg-white focus:outline-none focus:border-[#E11D48] focus:ring-4 focus:ring-[#E11D48]/12 resize-y disabled:opacity-60"
                   />
                   <div
                     role="status"
@@ -1571,7 +1611,7 @@ export function ContactSection({
                     type="submit"
                     disabled={isBusy}
                     aria-busy={isBusy}
-                    className="w-full min-h-[52px] group inline-flex items-center justify-center gap-2.5 px-7 py-4 bg-[#E11D48] text-white rounded-full shadow-[0_12px_28px_-10px_rgba(225,29,72,0.5)] transition-all duration-200 hover:bg-[#111111] hover:shadow-[0_14px_30px_-10px_rgba(17,17,17,0.4)] hover:-translate-y-0.5 disabled:opacity-75 disabled:hover:translate-y-0 disabled:cursor-wait cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+                    className="w-full min-h-[52px] group inline-flex items-center justify-center gap-2.5 px-7 py-4 bg-[#E11D48] text-white rounded-full shadow-[0_12px_28px_-10px_rgba(225,29,72,0.5)] transition-all duration-200 [@media(hover:hover)]:hover:bg-[#111111] [@media(hover:hover)]:hover:shadow-[0_14px_30px_-10px_rgba(17,17,17,0.4)] [@media(hover:hover)]:hover:-translate-y-0.5 disabled:opacity-75 disabled:hover:translate-y-0 disabled:cursor-wait touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
                   >
                     {isBusy ? (
                       <>
@@ -1586,7 +1626,7 @@ export function ContactSection({
                           Send Inquiry
                         </span>
                         <ArrowRight
-                          className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1"
+                          className="w-4 h-4 transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-1"
                           aria-hidden="true"
                         />
                       </>

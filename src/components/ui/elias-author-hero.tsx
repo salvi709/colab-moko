@@ -930,7 +930,7 @@ const SocialLinks = () => {
   return (
     <ul
       aria-label="Founder links"
-      className="ea-socials text-ea-ink flex items-center gap-2.5 text-[14px] lg:gap-2 lg:text-[13px]"
+      className="ea-socials text-ea-ink flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px] lg:gap-2 lg:text-[13px]"
     >
       {SOCIAL_LINKS.map((link, index) => {
         const isExternal = /^https?:\/\//i.test(link.href);
@@ -956,7 +956,7 @@ const SocialLinks = () => {
                 href={link.href}
                 target={isExternal ? '_blank' : undefined}
                 rel={isExternal ? 'noreferrer' : undefined}
-                className="ea-link inline-flex min-h-10 items-center"
+                className="ea-link inline-flex min-h-11 items-center touch-manipulation"
               >
                 {link.label}
               </a>
@@ -1373,9 +1373,9 @@ const FeaturedBook = () => {
         {open ? `${book.title}. ${book.chapter}: ${book.chapterTitle}. ${book.text}` : ''}
       </p>
 
-      <figcaption className="ea-book-caption flex items-center gap-3">
+      <figcaption className="ea-book-caption flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1.5">
         <m.span
-          className="ea-book-label text-ea-ink mr-auto text-[15px] font-medium whitespace-nowrap"
+          className="ea-book-label text-ea-ink mr-auto text-[14px] sm:text-[15px] font-medium sm:whitespace-nowrap"
           initial={{ opacity: 0, transform: 'translateX(-12px)' }}
           animate={started ? { opacity: 1, transform: 'translateX(0px)' } : undefined}
           transition={reveal(reduceMotion, delays.book + 0.45, 0.8)}
@@ -1390,7 +1390,7 @@ const FeaturedBook = () => {
           </m.span>
         </m.span>
         <m.span
-          className="ea-book-topics text-ea-muted text-[13px] whitespace-nowrap"
+          className="ea-book-topics text-ea-muted text-[12px] sm:text-[13px] sm:whitespace-nowrap"
           initial={{ opacity: 0 }}
           animate={started ? { opacity: 1 } : undefined}
           transition={reveal(reduceMotion, delays.book + 0.6, 0.8)}
@@ -1416,7 +1416,7 @@ const FeaturedBook = () => {
         <m.a
           href={BOOK_CARD.href}
           aria-label={`Explore ${book.title}`}
-          className="ea-book-arrow relative shrink-0 rounded-full after:absolute after:-inset-2"
+          className="ea-book-arrow relative inline-flex min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 items-center justify-center shrink-0 rounded-full touch-manipulation after:absolute after:-inset-2"
           initial={{ transform: 'scale(0) rotate(-90deg)' }}
           animate={started ? { transform: 'scale(1) rotate(0deg)' } : undefined}
           transition={reveal(reduceMotion, delays.book + 0.7, 0.7)}
@@ -1794,6 +1794,8 @@ const BLOCK_CSS = `
   .ea-nav-cta .ea-cta {
     gap: 0;
     padding: 4px;
+    min-width: 44px;
+    justify-content: center;
   }
   .ea-nav-cta .ea-cta-label {
     position: absolute;
@@ -1827,7 +1829,7 @@ const BLOCK_CSS = `
   transform: translateY(100%);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .ea-nav-link:hover .ea-roll > span:first-child {
     transform: translateY(-100%);
   }
@@ -1949,6 +1951,7 @@ const BLOCK_CSS = `
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
+  touch-action: manipulation;
   transition:
     color 0.4s cubic-bezier(0.16, 1, 0.3, 1),
     border-color 0.4s cubic-bezier(0.16, 1, 0.3, 1);
@@ -2001,7 +2004,7 @@ const BLOCK_CSS = `
   opacity: 0.4;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .ea-cta:not(:disabled):hover {
     border-color: var(--color-ea-ink);
     color: var(--color-ea-page);
@@ -2035,7 +2038,7 @@ const BLOCK_CSS = `
 }
 
 .ea-stage {
-  padding-block: 12px 40px;
+  padding-block: 12px max(48px, env(safe-area-inset-bottom));
 }
 
 .ea-canvas {
@@ -2135,7 +2138,7 @@ const BLOCK_CSS = `
 }
 
 .ea-intro-headline {
-  font-size: 24px;
+  font-size: clamp(20px, 6.2vw, 24px);
   line-height: 1.14;
   letter-spacing: -0.01em;
   margin-bottom: 22px;
@@ -2672,7 +2675,7 @@ const BLOCK_CSS = `
   --ea-cta-mark: clamp(22px, 28 * var(--ea-u, 1px), 28px);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .ea-link::after {
     content: '';
     position: absolute;

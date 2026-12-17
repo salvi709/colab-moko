@@ -17,47 +17,54 @@ export function CapabilitiesSection({ onFocusService }: CapabilitiesSectionProps
 
     const mm = gsap.matchMedia();
 
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const ctx = gsap.context(() => {
-        const tracks = section.querySelectorAll<HTMLElement>('[data-cap-track]');
-        const nodes = section.querySelectorAll<HTMLElement>('[data-cap-node]');
+    mm.add(
+      {
+        desktop: '(min-width: 768px) and (prefers-reduced-motion: no-preference)',
+        mobile: '(max-width: 767px) and (prefers-reduced-motion: no-preference)',
+      },
+      (context) => {
+        const isDesktop = Boolean(context.conditions?.desktop);
+        const ctx = gsap.context(() => {
+          const tracks = section.querySelectorAll<HTMLElement>('[data-cap-track]');
+          const nodes = section.querySelectorAll<HTMLElement>('[data-cap-node]');
 
-        gsap.fromTo(
-          tracks,
-          { scaleX: 0, transformOrigin: 'left center' },
-          {
-            scaleX: 1,
-            stagger: 0.08,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: matrixRef.current,
-              start: 'top 84%',
-              end: 'center 52%',
-              scrub: 0.55,
-            },
-          }
-        );
+          gsap.fromTo(
+            tracks,
+            { scaleX: 0, transformOrigin: 'left center' },
+            {
+              scaleX: 1,
+              stagger: 0.08,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: matrixRef.current,
+                start: 'top 84%',
+                end: 'center 52%',
+                scrub: 0.55,
+              },
+            }
+          );
 
-        gsap.fromTo(
-          nodes,
-          { x: -34, opacity: 0.2 },
-          {
-            x: 0,
-            opacity: 1,
-            stagger: 0.08,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: matrixRef.current,
-              start: 'top 82%',
-              end: 'center 50%',
-              scrub: 0.55,
-            },
-          }
-        );
-      }, section);
+          gsap.fromTo(
+            nodes,
+            { x: isDesktop ? -34 : -14, opacity: 0.25 },
+            {
+              x: 0,
+              opacity: 1,
+              stagger: 0.08,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: matrixRef.current,
+                start: 'top 82%',
+                end: 'center 50%',
+                scrub: 0.55,
+              },
+            }
+          );
+        }, section);
 
-      return () => ctx.revert();
-    });
+        return () => ctx.revert();
+      }
+    );
 
     return () => mm.revert();
   }, []);
@@ -116,17 +123,17 @@ export function CapabilitiesSection({ onFocusService }: CapabilitiesSectionProps
                     setSelectedId(row.id);
                     onFocusService(row.relatedServiceId);
                   }}
-                  className={`flex flex-col gap-2.5 sm:grid sm:grid-cols-12 sm:items-center sm:gap-4 py-3.5 px-3.5 sm:px-4 min-h-[48px] rounded-xl text-left transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111] ${
+                  className={`flex flex-col gap-2.5 sm:grid sm:grid-cols-12 sm:items-center sm:gap-4 py-3.5 px-3 min-[360px]:px-3.5 sm:px-4 min-h-[48px] rounded-xl text-left transition-all duration-200 touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111] ${
                     isSelected
                       ? 'bg-[#FAFAF9] shadow-xs ring-1 ring-[#111111]/[0.06]'
-                      : 'hover:bg-[#FAFAF9]/65'
+                      : '[@media(hover:hover)]:hover:bg-[#FAFAF9]/65'
                   }`}
                 >
-                  <div className="flex items-baseline justify-between gap-3 w-full sm:contents">
-                    <span className="sm:col-span-4 sm:order-1 font-headline text-base sm:text-title-lg text-[#111111]">
+                  <div className="flex items-baseline justify-between gap-2 min-[360px]:gap-3 w-full sm:contents">
+                    <span className="sm:col-span-4 sm:order-1 font-headline text-[15px] min-[360px]:text-base sm:text-title-lg text-[#111111]">
                       {row.discipline}
                     </span>
-                    <span className="sm:col-span-4 sm:order-3 font-mono text-[10px] sm:text-mono-sm text-[#737373] text-right uppercase shrink-0">
+                    <span className="sm:col-span-4 sm:order-3 font-mono text-[9.5px] min-[360px]:text-[10px] sm:text-mono-sm text-[#737373] text-right uppercase shrink-0">
                       {row.role}
                     </span>
                   </div>
@@ -162,7 +169,7 @@ export function CapabilitiesSection({ onFocusService }: CapabilitiesSectionProps
             <a
               href="#services"
               onClick={() => onFocusService(selectedCapability.relatedServiceId)}
-              className="kinetic-link inline-flex items-center min-h-[40px] self-start sm:self-auto font-mono text-mono-sm text-[#111111] uppercase whitespace-nowrap shrink-0"
+              className="kinetic-link inline-flex items-center min-h-[44px] self-start sm:self-auto font-mono text-mono-sm text-[#111111] uppercase whitespace-nowrap shrink-0 touch-manipulation"
             >
               Inspect service →
             </a>

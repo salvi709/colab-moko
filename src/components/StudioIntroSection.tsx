@@ -35,41 +35,47 @@ export function StudioIntroSection() {
 
     const mm = gsap.matchMedia();
 
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const ctx = gsap.context(() => {
-        // Connected hairline bridge growing down from Hero boundary
-        gsap.fromTo(
-          bridgeLineRef.current,
-          { scaleY: 0 },
-          {
-            scaleY: 1,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: section,
-              start: 'top 92%',
-              end: 'top 55%',
-              scrub: 0.4,
-            },
-          }
-        );
+    mm.add(
+      {
+        desktop: '(min-width: 768px) and (prefers-reduced-motion: no-preference)',
+        mobile: '(max-width: 767px) and (prefers-reduced-motion: no-preference)',
+      },
+      (context) => {
+        const isDesktop = Boolean(context.conditions?.desktop);
+        const ctx = gsap.context(() => {
+          // Connected hairline bridge growing down from Hero boundary
+          gsap.fromTo(
+            bridgeLineRef.current,
+            { scaleY: 0 },
+            {
+              scaleY: 1,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: section,
+                start: 'top 92%',
+                end: 'top 55%',
+                scrub: 0.4,
+              },
+            }
+          );
 
-        // Word-by-word scroll-scrubbed reading sweep
-        const words = section.querySelectorAll('[data-studio-word]');
-        gsap.fromTo(
-          words,
-          { opacity: 0.22 },
-          {
-            opacity: 1,
-            stagger: 0.04,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: statementRef.current,
-              start: 'top 82%',
-              end: 'bottom 58%',
-              scrub: 0.5,
-            },
-          }
-        );
+          // Word-by-word scroll-scrubbed reading sweep
+          const words = section.querySelectorAll('[data-studio-word]');
+          gsap.fromTo(
+            words,
+            { opacity: isDesktop ? 0.22 : 0.48 },
+            {
+              opacity: 1,
+              stagger: 0.04,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: statementRef.current,
+                start: isDesktop ? 'top 82%' : 'top 88%',
+                end: isDesktop ? 'bottom 58%' : 'bottom 72%',
+                scrub: 0.5,
+              },
+            }
+          );
 
         // Supporting prose columns fade in cleanly
         gsap.fromTo(

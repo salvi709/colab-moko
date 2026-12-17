@@ -590,7 +590,7 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
                   onClick={() => onSelectProject(project)}
                   aria-label={`Inspect preview for ${project.title}`}
                   data-studio-cursor="Preview"
-                  className="group relative w-full aspect-[16/10] overflow-hidden rounded-xl bg-[#121212] border border-white/[0.1] transition-colors duration-300 hover:border-white/30 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E11D48]"
+                  className="group relative w-full aspect-[16/10] overflow-hidden rounded-xl bg-[#121212] border border-white/[0.1] transition-colors duration-300 [@media(hover:hover)]:hover:border-white/30 touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E11D48]"
                 >
                   <StudioImage
                     src={project.imageUrl}
@@ -598,7 +598,7 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
                     figureLabel={project.figureLabel}
                     tone={getStageTone(index)}
                     onLoad={scheduleRefresh}
-                    className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
+                    className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:group-hover:scale-[1.03]"
                   />
                 </button>
 
@@ -617,7 +617,7 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
                       href={liveHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 min-h-[44px] font-label text-xs uppercase tracking-[0.12em] text-[#FAFAF9] hover:text-[#E11D48] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E11D48]"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] font-label text-xs uppercase tracking-[0.12em] text-[#FAFAF9] [@media(hover:hover)]:hover:text-[#E11D48] transition-colors touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E11D48]"
                     >
                       <span>View Live Website</span>
                       <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -633,7 +633,7 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
                       href={caseStudyHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 min-h-[44px] font-label text-xs uppercase tracking-[0.12em] text-[#5EEAD4] hover:text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5EEAD4]"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] font-label text-xs uppercase tracking-[0.12em] text-[#5EEAD4] [@media(hover:hover)]:hover:text-white transition-colors touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5EEAD4]"
                     >
                       <span>View Case Study</span>
                       <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -643,7 +643,7 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
                   <button
                     type="button"
                     onClick={() => onSelectProject(project)}
-                    className="inline-flex items-center gap-1 min-h-[44px] font-mono text-[11px] uppercase tracking-[0.14em] text-[#A3A3A0] hover:text-white transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                    className="inline-flex items-center gap-1 min-h-[44px] font-mono text-[11px] uppercase tracking-[0.14em] text-[#A3A3A0] [@media(hover:hover)]:hover:text-white transition-colors touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
                   >
                     <span>Overview</span>
                   </button>
@@ -689,12 +689,12 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
       <div
         ref={archiveSectionRef}
         data-surface-tone="light"
-        className="relative bg-[#FAFAF9] pt-[260px] sm:pt-[clamp(360px,40vw,540px)] pb-[270px] sm:pb-[clamp(380px,42vw,560px)]"
+        className="relative bg-[#FAFAF9] pt-0 sm:pt-[clamp(360px,40vw,540px)] pb-0 sm:pb-[clamp(380px,42vw,560px)]"
       >
         {/* Expanded seamless monochromatic Black (#000000) -> White (#FAFAF9) gradient spanning the top boundary */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-[260px] sm:h-[clamp(360px,40vw,540px)]"
+          className="pointer-events-none relative sm:absolute sm:inset-x-0 sm:top-0 sm:h-[clamp(360px,40vw,540px)] pb-14 sm:pb-0 mb-4 sm:mb-0"
           style={{
             backgroundImage:
               "linear-gradient(to bottom, #000000 0%, #040404 6%, #0B0B0B 13%, #151515 20%, #222222 27%, #323232 35%, #454545 43%, #5B5B5B 51%, #737373 59%, #8C8C8C 67%, #A6A6A6 74%, #BEBEBD 81%, #D4D4D3 87%, #E6E6E5 92%, #F3F3F2 96%, #FAFAF9 100%)",
@@ -725,44 +725,6 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
                 quiet contrast
               </span>
               —where form is stripped to intent—before stepping onto warm studio paper.
-            </p>
-          </div>
-        </div>
-
-        {/* Expanded seamless monochromatic White (#FAFAF9) -> Black (#000000) gradient dissolving into Philosophy */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[250px] sm:h-[clamp(340px,38vw,500px)] flex flex-col justify-end"
-          style={{
-            backgroundImage:
-              "linear-gradient(to bottom, #FAFAF9 0%, #F3F3F2 4%, #E6E6E5 8%, #D4D4D3 13%, #BEBEBD 19%, #A6A6A6 26%, #8C8C8C 33%, #737373 41%, #5B5B5B 49%, #454545 57%, #323232 65%, #222222 73%, #151515 80%, #0B0B0B 87%, #040404 94%, #000000 100%)",
-          }}
-        >
-          {/* Lower dark half marker so fixed navbar returns to black glass as darkness settles */}
-          <div
-            data-surface-tone="dark"
-            className="absolute inset-x-0 bottom-0 h-[52%]"
-          />
-
-          {/* Creative Studio Threshold resting naturally inside the lower dark dissolve */}
-          <div className="relative max-w-[1440px] w-full mx-auto px-4 sm:px-unit-lg lg:px-unit-2xl pb-8 sm:pb-14 md:pb-16 flex flex-col gap-2.5 sm:gap-4">
-            <div className="flex items-center justify-between gap-4">
-              <span className="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-[#E11D48]">
-                [ THRESHOLD · BEYOND THE SURFACE ]
-              </span>
-              <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.18em] text-[#A3A3A3]">
-                INTENT · CLARITY · LONGEVITY
-              </span>
-            </div>
-            <p className="font-headline text-base sm:text-2xl md:text-[1.75rem] leading-[1.32] text-[#FAFAF9]/90 max-w-2xl text-balance">
-              When ornament falls away,{" "}
-              <span
-                style={{ fontFamily: "var(--font-editorial-serif)" }}
-                className="italic font-semibold text-[#5EEAD4] text-[1.08em]"
-              >
-                only conviction
-              </span>{" "}
-              remains—the quiet architecture behind every frame we build.
             </p>
           </div>
         </div>
@@ -825,7 +787,7 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
               <div
                 role="tablist"
                 aria-label="Filter projects by discipline"
-                className="inline-flex flex-wrap items-center gap-1 p-1.5 rounded-2xl bg-[#F0F0EC] border border-[#111111]/[0.06] w-full sm:w-auto"
+                className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1 p-1.5 rounded-2xl bg-[#F0F0EC] border border-[#111111]/[0.06] w-full sm:w-auto"
               >
                 {DISCIPLINE_FILTERS.map((tab) => {
                   const active = discipline === tab.id;
@@ -836,10 +798,10 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
                       role="tab"
                       aria-selected={active}
                       onClick={() => setDiscipline(tab.id)}
-                      className={`px-3 sm:px-3.5 py-2 min-h-[40px] rounded-xl font-label text-xs transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111] ${
+                      className={`px-3 sm:px-3.5 py-2 min-h-[44px] rounded-xl font-label text-xs transition-all duration-150 whitespace-nowrap shrink-0 touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111] ${
                         active
                           ? "bg-[#111111] text-white shadow-xs"
-                          : "text-[#737373] hover:text-[#111111] hover:bg-white/70"
+                          : "text-[#737373] [@media(hover:hover)]:hover:text-[#111111] [@media(hover:hover)]:hover:bg-white/70"
                       }`}
                     >
                       {tab.label}
@@ -866,7 +828,7 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
                     onClick={() => onSelectProject(project)}
                     aria-label={`Inspect preview for ${project.title}`}
                     data-studio-cursor="Preview"
-                    className={`group relative block w-full text-left overflow-hidden ${frame.aspect} ${frame.radius} bg-[#EFEFED] border border-[#111111]/[0.08] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#111111]`}
+                    className={`group relative block w-full text-left overflow-hidden ${frame.aspect} ${frame.radius} bg-[#EFEFED] border border-[#111111]/[0.08] touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#111111]`}
                   >
                     <div data-work-media className="w-full h-full">
                       <StudioImage
@@ -875,7 +837,7 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
                         figureLabel={project.figureLabel}
                         tone={frame.tone}
                         onLoad={scheduleRefresh}
-                        className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
+                        className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:group-hover:scale-[1.03]"
                       />
                     </div>
                   </button>
@@ -913,7 +875,7 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
                         href={liveHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 min-h-[44px] font-label text-xs uppercase tracking-[0.12em] text-[#111111] hover:text-[#E11D48] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#111111]"
+                        className="inline-flex items-center gap-1.5 min-h-[44px] font-label text-xs uppercase tracking-[0.12em] text-[#111111] [@media(hover:hover)]:hover:text-[#E11D48] transition-colors touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#111111]"
                       >
                         <span>View Live Website</span>
                         <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -929,7 +891,7 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
                         href={caseStudyHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 min-h-[44px] font-label text-xs uppercase tracking-[0.12em] text-[#0F766E] hover:text-[#111111] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0F766E]"
+                        className="inline-flex items-center gap-1.5 min-h-[44px] font-label text-xs uppercase tracking-[0.12em] text-[#0F766E] [@media(hover:hover)]:hover:text-[#111111] transition-colors touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0F766E]"
                       >
                         <span>View Case Study</span>
                         <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -939,7 +901,7 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
                     <button
                       type="button"
                       onClick={() => onSelectProject(project)}
-                      className="inline-flex items-center min-h-[44px] font-mono text-[11px] uppercase tracking-[0.14em] text-[#737373] hover:text-[#111111] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#111111]"
+                      className="inline-flex items-center min-h-[44px] font-mono text-[11px] uppercase tracking-[0.14em] text-[#737373] [@media(hover:hover)]:hover:text-[#111111] transition-colors touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#111111]"
                     >
                       <span>Project Overview</span>
                     </button>
@@ -947,6 +909,44 @@ export function SelectedWorkSection({ onSelectProject }: SelectedWorkSectionProp
                 </article>
               );
             })}
+          </div>
+        </div>
+
+        {/* Expanded seamless monochromatic White (#FAFAF9) -> Black (#000000) gradient dissolving into Philosophy */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none relative sm:absolute sm:inset-x-0 sm:bottom-0 sm:h-[clamp(340px,38vw,500px)] pt-14 sm:pt-0 mt-10 sm:mt-0 flex flex-col justify-end"
+          style={{
+            backgroundImage:
+              "linear-gradient(to bottom, #FAFAF9 0%, #F3F3F2 4%, #E6E6E5 8%, #D4D4D3 13%, #BEBEBD 19%, #A6A6A6 26%, #8C8C8C 33%, #737373 41%, #5B5B5B 49%, #454545 57%, #323232 65%, #222222 73%, #151515 80%, #0B0B0B 87%, #040404 94%, #000000 100%)",
+          }}
+        >
+          {/* Lower dark half marker so fixed navbar returns to black glass as darkness settles */}
+          <div
+            data-surface-tone="dark"
+            className="absolute inset-x-0 bottom-0 h-[52%]"
+          />
+
+          {/* Creative Studio Threshold resting naturally inside the lower dark dissolve */}
+          <div className="relative max-w-[1440px] w-full mx-auto px-4 sm:px-unit-lg lg:px-unit-2xl pb-8 sm:pb-14 md:pb-16 flex flex-col gap-2.5 sm:gap-4">
+            <div className="flex items-center justify-between gap-4">
+              <span className="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-[#E11D48]">
+                [ THRESHOLD · BEYOND THE SURFACE ]
+              </span>
+              <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.18em] text-[#A3A3A3]">
+                INTENT · CLARITY · LONGEVITY
+              </span>
+            </div>
+            <p className="font-headline text-base sm:text-2xl md:text-[1.75rem] leading-[1.32] text-[#FAFAF9]/90 max-w-2xl text-balance">
+              When ornament falls away,{" "}
+              <span
+                style={{ fontFamily: "var(--font-editorial-serif)" }}
+                className="italic font-semibold text-[#5EEAD4] text-[1.08em]"
+              >
+                only conviction
+              </span>{" "}
+              remains—the quiet architecture behind every frame we build.
+            </p>
           </div>
         </div>
       </div>

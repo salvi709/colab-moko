@@ -51,54 +51,62 @@ export function MokoApproachSection() {
 
     const mm = gsap.matchMedia();
 
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const ctx = gsap.context(() => {
-        gsap.fromTo(
-          headlineRef.current,
-          { opacity: 0, y: 24 },
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.75,
-            ease: 'power3.out',
-            scrollTrigger: {
-              trigger: headlineRef.current,
-              start: 'top 85%',
-              once: true,
-            },
-          }
-        );
-
-        const rows = section.querySelectorAll<HTMLElement>('[data-approach-row]');
-        rows.forEach((row, idx) => {
+    mm.add(
+      {
+        desktop: '(min-width: 768px) and (prefers-reduced-motion: no-preference)',
+        mobile: '(max-width: 767px) and (prefers-reduced-motion: no-preference)',
+      },
+      (context) => {
+        const isDesktop = Boolean(context.conditions?.desktop);
+        const ctx = gsap.context(() => {
           gsap.fromTo(
-            row,
-            { opacity: 0.35, x: 28 },
+            headlineRef.current,
+            { opacity: 0, y: 20 },
             {
               opacity: 1,
-              x: 0,
-              duration: 0.65,
+              y: 0,
+              duration: 0.7,
               ease: 'power3.out',
               scrollTrigger: {
-                trigger: row,
-                start: 'top 85%',
+                trigger: headlineRef.current,
+                start: 'top 86%',
                 once: true,
               },
             }
           );
 
-          ScrollTrigger.create({
-            trigger: row,
-            start: 'top 58%',
-            end: 'bottom 42%',
-            onEnter: () => setActiveIndex(idx),
-            onEnterBack: () => setActiveIndex(idx),
-          });
-        });
-      }, section);
+          const rows = section.querySelectorAll<HTMLElement>('[data-approach-row]');
+          rows.forEach((row, idx) => {
+            gsap.fromTo(
+              row,
+              isDesktop ? { opacity: 0.35, x: 28 } : { opacity: 0.4, y: 16 },
+              {
+                opacity: 1,
+                x: 0,
+                y: 0,
+                duration: 0.6,
+                ease: 'power3.out',
+                scrollTrigger: {
+                  trigger: row,
+                  start: 'top 86%',
+                  once: true,
+                },
+              }
+            );
 
-      return () => ctx.revert();
-    });
+            ScrollTrigger.create({
+              trigger: row,
+              start: 'top 58%',
+              end: 'bottom 42%',
+              onEnter: () => setActiveIndex(idx),
+              onEnterBack: () => setActiveIndex(idx),
+            });
+          });
+        }, section);
+
+        return () => ctx.revert();
+      }
+    );
 
     return () => mm.revert();
   }, []);
@@ -174,10 +182,10 @@ export function MokoApproachSection() {
                   onMouseEnter={() => setActiveIndex(idx)}
                   onFocus={() => setActiveIndex(idx)}
                   onClick={() => setActiveIndex(idx)}
-                  className={`group text-left w-full px-3.5 sm:px-7 py-5 sm:py-7 min-h-[44px] rounded-[20px] transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111] ${
+                  className={`group text-left w-full px-3.5 sm:px-7 py-5 sm:py-7 min-h-[44px] rounded-[20px] transition-all duration-200 touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#111111] ${
                     isActive
                       ? 'bg-white editorial-shadow-soft -mx-0'
-                      : 'bg-transparent hover:bg-white/60'
+                      : 'bg-transparent [@media(hover:hover)]:hover:bg-white/60'
                   }`}
                 >
                   <div className="grid grid-cols-12 gap-3 sm:gap-4 items-start">
@@ -193,7 +201,7 @@ export function MokoApproachSection() {
 
                     <div className="col-span-10 flex flex-col gap-2">
                       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-baseline justify-between gap-1 sm:gap-2">
-                        <h3 className="font-headline text-headline-sm sm:text-headline-md text-[#111111] transition-transform duration-200 group-hover:translate-x-1">
+                        <h3 className="font-headline text-headline-sm sm:text-headline-md text-[#111111] transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-1">
                           {item.title}
                         </h3>
                         <span className="font-mono text-[11px] text-[#0F766E] uppercase">

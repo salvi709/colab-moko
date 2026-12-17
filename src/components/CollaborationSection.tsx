@@ -15,7 +15,7 @@ export function CollaborationSection() {
 
     const mm = gsap.matchMedia();
 
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
+    mm.add('(min-width: 768px) and (prefers-reduced-motion: no-preference)', () => {
       const ctx = gsap.context(() => {
         gsap.fromTo(
           mediaClipRef.current,
@@ -44,6 +44,44 @@ export function CollaborationSection() {
             scrollTrigger: {
               trigger: copyColRef.current,
               start: 'top 84%',
+              once: true,
+            },
+          }
+        );
+      }, section);
+
+      return () => ctx.revert();
+    });
+
+    mm.add('(max-width: 767px) and (prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        gsap.fromTo(
+          mediaClipRef.current,
+          { y: 18, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.65,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: mediaClipRef.current,
+              start: 'top 86%',
+              once: true,
+            },
+          }
+        );
+
+        gsap.fromTo(
+          copyColRef.current,
+          { y: 20, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.65,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: copyColRef.current,
+              start: 'top 86%',
               once: true,
             },
           }

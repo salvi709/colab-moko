@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Menu, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import {
   BottomNavBar,
   DEFAULT_NAV_ITEMS,
@@ -28,10 +28,15 @@ const SECTION_TRACKING: Array<{ elementId: string; navHref: string }> = [
   { elementId: 'founders', navHref: '#founders' },
 ];
 
-const getHeaderOffset = () => (window.innerWidth < 640 ? 64 : 80);
+const getHeaderOffset = () => {
+  const headerEl = document.querySelector('header');
+  if (headerEl) {
+    return Math.round(headerEl.getBoundingClientRect().height);
+  }
+  return window.innerWidth < 768 ? 64 : 80;
+};
 
 export function Header({ onStartProject }: HeaderProps) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeHref, setActiveHref] = useState<string>('#top');
   const [isDarkSurface, setIsDarkSurface] = useState<boolean>(true);
 
@@ -40,7 +45,12 @@ export function Header({ onStartProject }: HeaderProps) {
 
   const resolveSurfaceTone = useCallback(() => {
     const toneZones = document.querySelectorAll<HTMLElement>('[data-surface-tone]');
-    const probeY = window.innerWidth < 640 ? 36 : 44;
+    const headerEl = document.querySelector('header');
+    const probeY = headerEl
+      ? Math.round(headerEl.getBoundingClientRect().height * 0.5)
+      : window.innerWidth < 768
+        ? 32
+        : 44;
     for (let i = toneZones.length - 1; i >= 0; i--) {
       const zone = toneZones[i];
       const rect = zone.getBoundingClientRect();
@@ -131,29 +141,7 @@ export function Header({ onStartProject }: HeaderProps) {
     };
   }, [resolveActiveSection, resolveSurfaceTone]);
 
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
-    };
-    const onResize = () => {
-      if (window.innerWidth >= 768) setMobileMenuOpen(false);
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('resize', onResize, { passive: true });
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('resize', onResize);
-    };
-  }, [mobileMenuOpen]);
-
   const navigateToSection = useCallback((href: string) => {
-    setMobileMenuOpen(false);
     setActiveHref(href);
 
     const prefersReducedMotion = window.matchMedia(
@@ -183,146 +171,100 @@ export function Header({ onStartProject }: HeaderProps) {
     [navigateToSection]
   );
 
+  // Mobile (<768px): 3 navigation buttons — Studio, Work, and the 3rd button dynamically tracking current section
+  const mobileNavItems = useMemo<NavBarItem[]>(() => {
+    const studioItem = DEFAULT_NAV_ITEMS[0];
+    const workItem = DEFAULT_NAV_ITEMS[1];
+    const contextualThird =
+      activeHref !== '#top' && activeHref !== '#work'
+        ? DEFAULT_NAV_ITEMS.find((item) => item.href === activeHref) ??
+          DEFAULT_NAV_ITEMS[2]
+        : DEFAULT_NAV_ITEMS[2];
+    return [studioItem, workItem, contextualThird];
+  }, [activeHref]);
+
   const useDarkGlass = isDarkSurface;
 
   return (
-    <>
-      {mobileMenuOpen && (
-        <div
-          aria-hidden="true"
-          onClick={() => setMobileMenuOpen(false)}
-          className="fixed inset-0 z-30 bg-black/35 backdrop-blur-xs md:hidden"
-        />
-      )}
-
-      <header
-        className={`fixed top-0 inset-x-0 z-40 backdrop-blur-2xl backdrop-saturate-150 transition-colors duration-300 ${
-          useDarkGlass
-            ? 'bg-black/55 border-b border-white/[0.10] shadow-[0_12px_32px_-16px_rgba(0,0,0,0.85)]'
-            : 'bg-white/65 border-b border-[#111111]/[0.08] shadow-[0_10px_28px_-16px_rgba(17,17,17,0.10)]'
-        }`}
-      >
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-unit-lg lg:px-unit-2xl h-16 sm:h-20 flex md:grid md:grid-cols-[1fr_auto_1fr] items-center justify-between gap-2 sm:gap-unit-md">
-          {/* Left: Studio Wordmark */}
-          <div className="flex items-center justify-self-start min-w-0">
-            <a
-              href="#top"
-              aria-label="Moko Studio — Back to top"
-              onClick={(e) => {
-                e.preventDefault();
-                navigateToSection('#top');
-              }}
-              className={`group inline-flex items-center shrink-0 py-1 rounded-md transition-all duration-300 hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 ${
-                useDarkGlass
-                  ? 'text-[#FAFAF9] focus-visible:outline-[#FAFAF9]'
-                  : 'text-[#111111] focus-visible:outline-[#111111]'
-              }`}
-            >
-              <MokoLogo className="h-[22px] sm:h-[26px] w-auto" ariaHidden />
-            </a>
-          </div>
-
-          {/* Upper Center: Active Section Pill Navigation */}
-          <div className="hidden md:flex items-center justify-center justify-self-center">
-            <BottomNavBar
-              items={DEFAULT_NAV_ITEMS}
-              activeHref={activeHref}
-              onSelect={handleSelectNavItem}
-              tone={useDarkGlass ? 'dark' : 'light'}
-            />
-          </div>
-
-          {/* Right: Primary CTA & Mobile Menu Toggle */}
-          <div className="flex items-center justify-end justify-self-end gap-1.5 sm:gap-unit-sm shrink-0">
-            <Magnetic strength={0.22}>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onStartProject();
-                }}
-                className={`group inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 py-2 sm:px-5 sm:py-2.5 min-h-[40px] sm:min-h-0 rounded-full whitespace-nowrap shrink-0 backdrop-blur-md transition-all duration-200 hover:bg-[#E11D48] hover:text-white hover:-translate-y-0.5 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                  useDarkGlass
-                    ? 'bg-[#FAFAF9]/92 text-[#111111] shadow-[0_12px_26px_-12px_rgba(0,0,0,0.65)] focus-visible:outline-[#FAFAF9]'
-                    : 'bg-[#111111]/95 text-white shadow-[0_12px_26px_-12px_rgba(17,17,17,0.45)] focus-visible:outline-[#111111]'
-                }`}
-              >
-                <span className="font-label text-xs sm:text-label-lg">Start a project</span>
-                <ArrowUpRight
-                  className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-white ${
-                    useDarkGlass ? 'text-[#E11D48]' : 'text-white/80'
-                  }`}
-                  aria-hidden="true"
-                />
-              </button>
-            </Magnetic>
-
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              aria-expanded={mobileMenuOpen}
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              className={`md:hidden inline-flex items-center justify-center w-11 h-11 border rounded-xl backdrop-blur-md shadow-xs transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 ${
-                useDarkGlass
-                  ? 'border-white/18 bg-white/[0.08] text-[#FAFAF9] hover:bg-white/[0.16] focus-visible:outline-[#FAFAF9]'
-                  : 'border-[#111111]/12 bg-white/80 text-[#111111] hover:bg-[#F4F4F1] focus-visible:outline-[#111111]'
-              }`}
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-          </div>
-        </div>
-
-        {mobileMenuOpen && (
-          <nav
-            aria-label="Mobile Navigation"
-            className={`md:hidden border-t backdrop-blur-2xl px-4 sm:px-unit-lg py-unit-md pb-[max(1rem,env(safe-area-inset-bottom))] max-h-[calc(100dvh-4rem)] overflow-y-auto flex flex-col gap-1.5 ${
+    <header
+      className={`fixed top-0 inset-x-0 z-40 backdrop-blur-2xl backdrop-saturate-150 transition-colors duration-300 ${
+        useDarkGlass
+          ? 'bg-black/55 border-b border-white/[0.10] shadow-[0_12px_32px_-16px_rgba(0,0,0,0.85)]'
+          : 'bg-white/65 border-b border-[#111111]/[0.08] shadow-[0_10px_28px_-16px_rgba(17,17,17,0.10)]'
+      }`}
+    >
+      <div className="max-w-[1440px] mx-auto px-2 min-[375px]:px-2.5 sm:px-unit-lg lg:px-unit-2xl h-16 md:h-20 flex lg:grid lg:grid-cols-[1fr_auto_1fr] items-center justify-between gap-1 min-[375px]:gap-1.5 sm:gap-unit-md">
+        {/* Left: Studio Wordmark */}
+        <div className="flex items-center justify-self-start shrink-0">
+          <a
+            href="#top"
+            aria-label="Moko Studio — Back to top"
+            onClick={(e) => {
+              e.preventDefault();
+              navigateToSection('#top');
+            }}
+            className={`group inline-flex items-center shrink-0 min-h-[44px] py-1 rounded-md transition-all duration-300 [@media(hover:hover)]:hover:opacity-90 touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 ${
               useDarkGlass
-                ? 'border-white/[0.10] bg-black/90'
-                : 'border-[#111111]/[0.07] bg-white/95'
+                ? 'text-[#FAFAF9] focus-visible:outline-[#FAFAF9]'
+                : 'text-[#111111] focus-visible:outline-[#111111]'
             }`}
           >
-            {DEFAULT_NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeHref === item.href;
-              return (
-                <button
-                  key={item.href}
-                  type="button"
-                  onClick={() => navigateToSection(item.href)}
-                  aria-current={isActive ? 'location' : undefined}
-                  className={`flex items-center gap-3 px-4 py-3 min-h-[48px] rounded-2xl text-left transition-colors cursor-pointer ${
-                    isActive
-                      ? useDarkGlass
-                        ? 'bg-[#FAFAF9] text-[#111111]'
-                        : 'bg-[#111111] text-white'
-                      : useDarkGlass
-                        ? 'text-[#FAFAF9]/85 hover:bg-white/[0.10]'
-                        : 'text-[#111111] hover:bg-[#EFEFED]'
-                  }`}
-                >
-                  <Icon
-                    size={18}
-                    className={
-                      isActive
-                        ? useDarkGlass
-                          ? 'text-[#E11D48]'
-                          : 'text-[#E11D48]'
-                        : useDarkGlass
-                          ? 'text-[#A3A3A3]'
-                          : 'text-[#737373]'
-                    }
-                    aria-hidden="true"
-                  />
-                  <span className="font-label text-label-lg uppercase tracking-wider">
-                    {item.label}
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
-        )}
-      </header>
-    </>
+            <MokoLogo
+              className="h-[15px] min-[375px]:h-[17px] sm:h-[22px] md:h-[26px] w-auto"
+              ariaHidden
+            />
+          </a>
+        </div>
+
+        {/* Center (Mobile <768px): Compact 3-button Pill Nav inline on the same row */}
+        <div className="md:hidden flex items-center justify-center min-w-0">
+          <BottomNavBar
+            items={mobileNavItems}
+            activeHref={activeHref}
+            onSelect={handleSelectNavItem}
+            tone={useDarkGlass ? 'dark' : 'light'}
+            compact
+          />
+        </div>
+
+        {/* Center (Tablet & Desktop >=768px): Full 7-button Pill Navigation */}
+        <div className="hidden md:flex items-center justify-center justify-self-center">
+          <BottomNavBar
+            items={DEFAULT_NAV_ITEMS}
+            activeHref={activeHref}
+            onSelect={handleSelectNavItem}
+            tone={useDarkGlass ? 'dark' : 'light'}
+          />
+        </div>
+
+        {/* Right: Primary CTA */}
+        <div className="flex items-center justify-end justify-self-end shrink-0">
+          <Magnetic strength={0.22}>
+            <button
+              type="button"
+              onClick={onStartProject}
+              className={`group inline-flex items-center justify-center gap-1 min-[375px]:gap-1.5 sm:gap-2 px-2 min-[375px]:px-2.5 sm:px-3.5 md:px-4 lg:px-5 py-1.5 sm:py-2 min-h-[40px] md:min-h-[44px] rounded-full whitespace-nowrap shrink-0 backdrop-blur-md transition-all duration-200 [@media(hover:hover)]:hover:bg-[#E11D48] [@media(hover:hover)]:hover:text-white [@media(hover:hover)]:hover:-translate-y-0.5 touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                useDarkGlass
+                  ? 'bg-[#FAFAF9]/92 text-[#111111] shadow-[0_12px_26px_-12px_rgba(0,0,0,0.65)] focus-visible:outline-[#FAFAF9]'
+                  : 'bg-[#111111]/95 text-white shadow-[0_12px_26px_-12px_rgba(17,17,17,0.45)] focus-visible:outline-[#111111]'
+              }`}
+            >
+              <span className="font-label text-[10px] min-[375px]:text-[11px] sm:text-xs md:text-label-lg min-[480px]:hidden">
+                Start project
+              </span>
+              <span className="font-label text-xs md:text-label-lg hidden min-[480px]:inline">
+                Start a project
+              </span>
+              <ArrowUpRight
+                className={`w-3 h-3 min-[375px]:w-3.5 min-[375px]:h-3.5 sm:w-4 sm:h-4 transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5 [@media(hover:hover)]:group-hover:-translate-y-0.5 [@media(hover:hover)]:group-hover:text-white ${
+                  useDarkGlass ? 'text-[#E11D48]' : 'text-white/80'
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+          </Magnetic>
+        </div>
+      </div>
+    </header>
   );
 }

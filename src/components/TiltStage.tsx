@@ -7,20 +7,21 @@ interface TiltStageProps {
 
 export function TiltStage({ children, className = '' }: TiltStageProps) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const reducedMotionRef = useRef(false);
+  const canTiltRef = useRef(false);
   const rafRef = useRef(0);
 
   useEffect(() => {
-    reducedMotionRef.current =
+    canTiltRef.current =
       typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+      window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, []);
 
   const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
-    if (reducedMotionRef.current || !cardRef.current) return;
+    if (!canTiltRef.current || !cardRef.current) return;
     const clientX = e.clientX;
     const clientY = e.clientY;
     if (rafRef.current) return;

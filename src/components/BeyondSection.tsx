@@ -26,15 +26,15 @@ export function BeyondSection({ onInspectSpatialStudy }: BeyondSectionProps) {
       const ctx = gsap.context(() => {
         gsap.fromTo(
           copyColRef.current,
-          { y: 30, opacity: 0 },
+          { y: 24, opacity: 0 },
           {
             y: 0,
             opacity: 1,
-            duration: 0.75,
+            duration: 0.7,
             ease: 'power3.out',
             scrollTrigger: {
               trigger: section,
-              start: 'top 80%',
+              start: 'top 82%',
               once: true,
             },
           }
@@ -43,7 +43,7 @@ export function BeyondSection({ onInspectSpatialStudy }: BeyondSectionProps) {
         // Scroll-scrubbed architectural clip-path reveal on spatial study frame
         gsap.fromTo(
           mediaClipRef.current,
-          { clipPath: 'inset(7% 5% 7% 5% round 28px)' },
+          { clipPath: 'inset(5% 3% 5% 3% round 22px)' },
           {
             clipPath: 'inset(0% 0% 0% 0% round 16px)',
             ease: 'none',
@@ -55,8 +55,14 @@ export function BeyondSection({ onInspectSpatialStudy }: BeyondSectionProps) {
             },
           }
         );
+      }, section);
 
-        // Inner image depth parallax
+      return () => ctx.revert();
+    });
+
+    mm.add('(min-width: 768px) and (prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        // Inner image depth parallax on tablet/desktop
         gsap.fromTo(
           mediaInnerRef.current,
           { scale: 1.12, y: -16 },
@@ -175,7 +181,7 @@ export function BeyondSection({ onInspectSpatialStudy }: BeyondSectionProps) {
                   onClick={onInspectSpatialStudy}
                   data-studio-cursor="Inspect plate"
                   aria-label="Inspect spatial study plate in full view"
-                  className="relative block w-full overflow-hidden aspect-[16/9] rounded-tl-[12px] rounded-tr-[32px] rounded-bl-[32px] rounded-br-[12px] sm:rounded-tl-[16px] sm:rounded-tr-[48px] sm:rounded-bl-[48px] sm:rounded-br-[16px] cursor-pointer group focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E11D48] will-change-transform"
+                  className="relative block w-full overflow-hidden aspect-[16/9] rounded-tl-[12px] rounded-tr-[32px] rounded-bl-[32px] rounded-br-[12px] sm:rounded-tl-[16px] sm:rounded-tr-[48px] sm:rounded-bl-[48px] sm:rounded-br-[16px] cursor-pointer group touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E11D48] will-change-transform"
                 >
                   <div ref={mediaInnerRef} className="w-full h-full will-change-transform">
                     <StudioImage
@@ -183,14 +189,14 @@ export function BeyondSection({ onInspectSpatialStudy }: BeyondSectionProps) {
                       alt={BEYOND_MEDIA.imageAlt}
                       figureLabel={BEYOND_MEDIA.caption}
                       tone="dark"
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      className="w-full h-full object-cover transition-transform duration-500 [@media(hover:hover)]:group-hover:scale-105"
                     />
                   </div>
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111111]/45 via-transparent to-transparent opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111111]/45 via-transparent to-transparent opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 transition-opacity duration-300"
                   />
-                  <span className="pointer-events-none absolute bottom-3 right-3 sm:bottom-4 sm:right-5 rounded-full bg-[#111111]/85 backdrop-blur-md text-[#FAFAF9] font-mono text-[10px] sm:text-[11px] uppercase tracking-wider px-3 py-1 sm:px-3.5 sm:py-1.5 opacity-100 sm:opacity-0 sm:translate-y-1 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 transition-all duration-300">
+                  <span className="pointer-events-none absolute bottom-3 right-3 sm:bottom-4 sm:right-5 rounded-full bg-[#111111]/85 backdrop-blur-md text-[#FAFAF9] font-mono text-[10px] sm:text-[11px] uppercase tracking-wider px-3 py-1.5 sm:px-3.5 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:translate-y-1 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-hover:translate-y-0 transition-all duration-300">
                     Inspect plate
                   </span>
                 </button>

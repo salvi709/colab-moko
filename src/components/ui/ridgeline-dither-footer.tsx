@@ -443,19 +443,17 @@ const RDF_CSS = `
 .rdf-logo {
   display: inline-flex; align-items: center; gap: 11px; color: var(--rdf-ink); text-decoration: none;
   font-family: var(--font-display, var(--rdf-sans));
-  font-size: 22px; font-weight: 700; letter-spacing: -.03em; line-height: 1;
+  font-size: 22px; font-weight: 700; letter-spacing: -.03em; line-height: 1; touch-action: manipulation;
 }
 .rdf-mark { width: 30px; height: 21px; display: block; overflow: visible; color: var(--rdf-ink); }
 .rdf-mark rect { fill: var(--rdf-paper); transition: transform .7s cubic-bezier(.2,.7,.1,1); }
-.rdf-logo:hover .rdf-mist-a { transform: translateX(4px); }
-.rdf-logo:hover .rdf-mist-b { transform: translateX(-5px); }
 .rdf-tag { margin: 0; max-width: 32ch; font-size: 14px; line-height: 1.6; color: var(--rdf-muted); text-wrap: pretty; }
 .rdf-social { display: flex; gap: 6px; margin: 2px 0 0 -7px; padding: 0; list-style: none; }
 .rdf-social a {
   display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--rdf-muted);
+  touch-action: manipulation;
   transition: color .3s ease, background-color .3s ease, transform .45s cubic-bezier(.2,.7,.1,1);
 }
-.rdf-social a:hover { color: var(--rdf-ink); background: color-mix(in srgb, var(--rdf-deep) 8%, transparent); transform: translateY(-2px); }
 .rdf-social svg { width: 15px; height: 15px; display: block; }
 
 .rdf-col h3 {
@@ -465,14 +463,13 @@ const RDF_CSS = `
 .rdf-link {
   position: relative; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; overflow-wrap: anywhere;
   color: var(--rdf-ink); text-decoration: none; font-size: 14.5px; font-weight: 500; line-height: 1.35; letter-spacing: -.005em;
+  touch-action: manipulation;
   transition: color .3s ease, transform .5s cubic-bezier(.2,.7,.1,1);
 }
 .rdf-link::before {
   content: ""; position: absolute; left: -12px; top: 50%; width: 7px; height: 1.5px; background: var(--rdf-accent);
   transform: scaleX(0); transform-origin: 0 50%; transition: transform .45s cubic-bezier(.2,.7,.1,1);
 }
-.rdf-link:hover { color: var(--rdf-accent); transform: translateX(7px); }
-.rdf-link:hover::before { transform: scaleX(1); }
 .rdf-badge {
   font: 500 9px/1 var(--rdf-mono); letter-spacing: .1em; text-transform: uppercase; padding: 4px 6px 3px; border-radius: 99px;
   color: var(--rdf-accent); background: color-mix(in srgb, var(--rdf-accent) 11%, transparent);
@@ -489,12 +486,20 @@ const RDF_CSS = `
 .rdf-bar p { margin: 0; }
 .rdf-credit {
   color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--rdf-muted) 55%, transparent);
-  text-underline-offset: 3px; transition: color .3s ease, text-decoration-color .3s ease;
+  text-underline-offset: 3px; touch-action: manipulation; transition: color .3s ease, text-decoration-color .3s ease;
 }
-.rdf-credit:hover { color: var(--rdf-ink); text-decoration-color: currentColor; }
 .rdf-heart { display: inline-block; width: 11px; height: 11px; margin: 0 4px; vertical-align: -1.5px; color: var(--rdf-heart); }
-.rdf-credit:hover .rdf-heart { animation: rdf-beat 1s ease-in-out infinite; }
 @keyframes rdf-beat { 0%, 60%, 100% { transform: scale(1); } 15% { transform: scale(1.3); } 32% { transform: scale(.95); } 45% { transform: scale(1.15); } }
+
+@media (hover: hover) and (pointer: fine) {
+  .rdf-logo:hover .rdf-mist-a { transform: translateX(4px); }
+  .rdf-logo:hover .rdf-mist-b { transform: translateX(-5px); }
+  .rdf-social a:hover { color: var(--rdf-ink); background: color-mix(in srgb, var(--rdf-deep) 8%, transparent); transform: translateY(-2px); }
+  .rdf-link:hover { color: var(--rdf-accent); transform: translateX(7px); }
+  .rdf-link:hover::before { transform: scaleX(1); }
+  .rdf-credit:hover { color: var(--rdf-ink); text-decoration-color: currentColor; }
+  .rdf-credit:hover .rdf-heart { animation: rdf-beat 1s ease-in-out infinite; }
+}
 
 .rdf-scene { position: relative; z-index: 1; width: 100%; margin-top: -52px; overflow: hidden; }
 .rdf-scene canvas {
@@ -521,12 +526,14 @@ const RDF_CSS = `
   .rdf-root { min-height: 0; --rdf-scene-min: 190px; }
   .rdf-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 18px; padding: 36px var(--rdf-pad) 24px; }
   .rdf-brand { grid-column: 1 / -1; gap: 14px; }
+  .rdf-social { gap: 4px; margin: 2px 0 0 -10px; }
+  .rdf-social a { width: 44px; height: 44px; }
   .rdf-col:last-child { grid-column: 1 / -1; }
   .rdf-col h3 { margin: 0 0 10px; }
-  .rdf-col ul { gap: 2px; }
-  .rdf-link { min-height: 40px; }
+  .rdf-col ul { gap: 0; }
+  .rdf-link { min-height: 44px; }
   .rdf-bar { flex-direction: column; align-items: flex-start; gap: 8px; padding-bottom: 12px; }
-  .rdf-credit { min-height: 36px; display: inline-flex; align-items: center; flex-wrap: wrap; }
+  .rdf-credit { min-height: 44px; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px; }
   .rdf-scene { margin-top: -20px; }
 }
 @media (prefers-reduced-motion: reduce) {

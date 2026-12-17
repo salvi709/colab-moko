@@ -39,7 +39,7 @@ export function CaseStudyModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="case-study-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-8 bg-[#111111]/75 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 md:p-8 bg-[#111111]/75 backdrop-blur-md"
       onClick={onClose}
     >
       <div
@@ -63,7 +63,7 @@ export function CaseStudyModal({
             type="button"
             onClick={onClose}
             aria-label="Close project preview"
-            className="inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-full border border-[#111111]/12 bg-white text-[#111111] hover:bg-[#111111] hover:text-[#FAFAF9] transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-full border border-[#111111]/12 bg-white text-[#111111] [@media(hover:hover)]:hover:bg-[#111111] [@media(hover:hover)]:hover:text-[#FAFAF9] transition-colors touch-manipulation cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -93,7 +93,7 @@ export function CaseStudyModal({
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-unit-xl pt-4 border-t border-[#111111]/[0.08]">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-unit-xl pt-4 border-t border-[#111111]/[0.08]">
             <div className="md:col-span-7 flex flex-col justify-between gap-6">
               <div>
                 <span className="font-mono text-mono-sm text-[#0F766E] uppercase block mb-2">
@@ -104,13 +104,13 @@ export function CaseStudyModal({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4 pt-4 border-t border-[#111111]/[0.08]">
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4 pt-4 border-t border-[#111111]/[0.08]">
                 {liveHref ? (
                   <a
                     href={liveHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-[#111111] text-[#FAFAF9] font-label text-xs uppercase tracking-[0.12em] hover:bg-[#E11D48] transition-colors"
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] w-full sm:w-auto px-5 py-2.5 rounded-full bg-[#111111] text-[#FAFAF9] font-label text-xs uppercase tracking-[0.12em] [@media(hover:hover)]:hover:bg-[#E11D48] transition-colors touch-manipulation"
                   >
                     <span>View Live Website</span>
                     <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
@@ -126,7 +126,7 @@ export function CaseStudyModal({
                     href={caseStudyHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full border border-[#111111]/15 text-[#111111] font-label text-xs uppercase tracking-[0.12em] hover:border-[#0F766E] hover:text-[#0F766E] transition-colors"
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] w-full sm:w-auto px-5 py-2.5 rounded-full border border-[#111111]/15 text-[#111111] font-label text-xs uppercase tracking-[0.12em] [@media(hover:hover)]:hover:border-[#0F766E] [@media(hover:hover)]:hover:text-[#0F766E] transition-colors touch-manipulation"
                   >
                     <span>View Case Study</span>
                     <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
@@ -135,7 +135,7 @@ export function CaseStudyModal({
               </div>
             </div>
 
-            <div className="md:col-span-5 flex flex-col justify-between gap-6 rounded-xl bg-white border border-[#111111]/[0.07] p-6 editorial-shadow-soft">
+            <div className="md:col-span-5 flex flex-col justify-between gap-6 rounded-xl bg-white border border-[#111111]/[0.07] p-4 sm:p-6 editorial-shadow-soft">
               <div className="flex flex-col gap-1">
                 <span className="font-mono text-mono-sm text-[#0F766E] uppercase mb-2">
                   FOCUS &amp; SCOPE
@@ -153,7 +153,7 @@ export function CaseStudyModal({
               <button
                 type="button"
                 onClick={() => onEnquireSimilar(project)}
-                className="inline-flex items-center justify-center gap-2 min-h-[48px] w-full sm:w-auto px-6 py-3.5 bg-[#E11D48] text-white rounded-full font-label text-label-lg uppercase tracking-wider hover:bg-[#111111] transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 min-h-[48px] w-full sm:w-auto px-6 py-3.5 bg-[#E11D48] text-white rounded-full font-label text-label-lg uppercase tracking-wider [@media(hover:hover)]:hover:bg-[#111111] transition-colors touch-manipulation cursor-pointer"
               >
                 <span>Enquire about similar work</span>
                 <ArrowUpRight className="w-4 h-4" aria-hidden="true" />

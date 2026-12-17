@@ -15,77 +15,86 @@ export function ProcessSection() {
 
     const mm = gsap.matchMedia();
 
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const ctx = gsap.context(() => {
-        gsap.fromTo(
-          leftHeadRef.current,
-          { x: -24, opacity: 0 },
-          {
-            x: 0,
-            opacity: 1,
-            duration: 0.7,
-            ease: 'power3.out',
-            scrollTrigger: {
-              trigger: section,
-              start: 'top 84%',
-              once: true,
-            },
-          }
-        );
+    mm.add(
+      {
+        desktop: '(min-width: 768px) and (prefers-reduced-motion: no-preference)',
+        mobile: '(max-width: 767px) and (prefers-reduced-motion: no-preference)',
+      },
+      (context) => {
+        const isDesktop = Boolean(context.conditions?.desktop);
+        const ctx = gsap.context(() => {
+          gsap.fromTo(
+            leftHeadRef.current,
+            isDesktop ? { x: -24, opacity: 0 } : { y: 16, opacity: 0 },
+            {
+              x: 0,
+              y: 0,
+              opacity: 1,
+              duration: 0.65,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: section,
+                start: 'top 86%',
+                once: true,
+              },
+            }
+          );
 
-        gsap.fromTo(
-          rightPromptRef.current,
-          { x: 24, opacity: 0 },
-          {
-            x: 0,
-            opacity: 1,
-            duration: 0.7,
-            ease: 'power3.out',
-            scrollTrigger: {
-              trigger: section,
-              start: 'top 84%',
-              once: true,
-            },
-          }
-        );
+          gsap.fromTo(
+            rightPromptRef.current,
+            isDesktop ? { x: 24, opacity: 0 } : { y: 14, opacity: 0 },
+            {
+              x: 0,
+              y: 0,
+              opacity: 1,
+              duration: 0.65,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: section,
+                start: 'top 86%',
+                once: true,
+              },
+            }
+          );
 
-        const tabs = section.querySelectorAll<HTMLElement>('[data-process-tab]');
-        gsap.fromTo(
-          tabs,
-          { y: 18, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.55,
-            stagger: 0.06,
-            ease: 'power3.out',
-            scrollTrigger: {
-              trigger: tabs[0],
-              start: 'top 86%',
-              once: true,
-            },
-          }
-        );
+          const tabs = section.querySelectorAll<HTMLElement>('[data-process-tab]');
+          gsap.fromTo(
+            tabs,
+            { y: 16, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.5,
+              stagger: 0.05,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: tabs[0],
+                start: 'top 88%',
+                once: true,
+              },
+            }
+          );
 
-        gsap.fromTo(
-          stageBadgeRef.current,
-          { scale: 0.88, rotate: -4 },
-          {
-            scale: 1,
-            rotate: 0,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: stageBadgeRef.current,
-              start: 'top 90%',
-              end: 'top 55%',
-              scrub: 0.45,
-            },
-          }
-        );
-      }, section);
+          gsap.fromTo(
+            stageBadgeRef.current,
+            { scale: 0.88, rotate: -4 },
+            {
+              scale: 1,
+              rotate: 0,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: stageBadgeRef.current,
+                start: 'top 90%',
+                end: 'top 55%',
+                scrub: 0.45,
+              },
+            }
+          );
+        }, section);
 
-      return () => ctx.revert();
-    });
+        return () => ctx.revert();
+      }
+    );
 
     return () => mm.revert();
   }, []);
@@ -139,12 +148,12 @@ export function ProcessSection() {
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveStage(item.stage)}
-                className={`text-left px-3.5 py-3 sm:px-5 sm:py-4 min-h-[48px] rounded-[16px] transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E11D48] ${
+                className={`text-left px-3.5 py-3 sm:px-5 sm:py-4 min-h-[48px] rounded-[16px] transition-all duration-200 touch-manipulation cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E11D48] ${
                   isLast ? 'col-span-2 sm:col-span-1' : ''
                 } ${
                   isActive
                     ? 'bg-[#111111] text-[#FAFAF9] shadow-sm'
-                    : 'bg-transparent text-[#111111] hover:bg-white/75'
+                    : 'bg-transparent text-[#111111] [@media(hover:hover)]:hover:bg-white/75'
                 }`}
               >
                 <span
